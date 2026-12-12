@@ -5,26 +5,57 @@ const MAX_HP = 100;
 const ROUND_SECONDS = 90;
 const ROOM_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
+const GY = 440;
 const POKEMON = {
-  pikachu:   { id: 25, name: '피카츄', en: 'PIKACHU', type: 'ELECTRIC', speed: 3.75, damage: 11, projectileSpeed: 7.6, cooldown: 420, hp: 100, color: '#f5d64d', special: 'THUNDERBOLT' },
-  charmander:{ id: 4, name: '파이리', en: 'CHARMANDER', type: 'FIRE', speed: 3.2, damage: 14, projectileSpeed: 6.5, cooldown: 520, hp: 105, color: '#ff895e', special: 'FLAME BURST' },
-  squirtle:  { id: 7, name: '꼬부기', en: 'SQUIRTLE', type: 'WATER', speed: 2.9, damage: 12, projectileSpeed: 6.1, cooldown: 510, hp: 120, color: '#65c5fa', special: 'HYDRO PUMP' },
-  bulbasaur: { id: 1, name: '이상해씨', en: 'BULBASAUR', type: 'GRASS', speed: 3.05, damage: 13, projectileSpeed: 5.8, cooldown: 550, hp: 115, color: '#83d28b', special: 'VINE WHIP' },
-  eevee:     { id: 133, name: '이브이', en: 'EEVEE', type: 'NORMAL', speed: 4.05, damage: 10, projectileSpeed: 7, cooldown: 390, hp: 95, color: '#d8aa72', special: 'QUICK ATTACK' },
-  gengar:    { id: 94, name: '팬텀', en: 'GENGAR', type: 'GHOST', speed: 3.35, damage: 16, projectileSpeed: 5.9, cooldown: 610, hp: 95, color: '#ae8af8', special: 'SHADOW BALL' }
+  volta: { name: '볼티',   en: 'VOLTI',  type: 'ELECTRIC', speed: 4.3, damage: 9,  proj: 9,   cd: 340, hp: 100, color: '#f5d64d', special: 'SPARK BOLT' },
+  ember: { name: '엠버',   en: 'EMBER',  type: 'FIRE',     speed: 3.6, damage: 12, proj: 7.5, cd: 420, hp: 105, color: '#ff895e', special: 'FLARE SHOT' },
+  marin: { name: '마린',   en: 'MARIN',  type: 'WATER',    speed: 3.4, damage: 10, proj: 7,   cd: 400, hp: 120, color: '#65c5fa', special: 'WAVE SHOT' },
+  leafy: { name: '리피',   en: 'LEAFY',  type: 'GRASS',    speed: 3.7, damage: 11, proj: 7.2, cd: 410, hp: 115, color: '#83d28b', special: 'LEAF CUTTER' },
+  fluff: { name: '플러프', en: 'FLUFF',  type: 'NORMAL',   speed: 4.6, damage: 8,  proj: 9.5, cd: 320, hp: 95,  color: '#d8aa72', special: 'DASH BEAM' },
+  shade: { name: '쉐이드', en: 'SHADE',  type: 'GHOST',    speed: 3.8, damage: 13, proj: 6.8, cd: 450, hp: 95,  color: '#ae8af8', special: 'SHADOW ORB' }
 };
 
-const ART = {};
-for (const [key, p] of Object.entries(POKEMON)) {
-  const img = new Image();
-  img.src = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${p.id}.png`;
-  img.onload = () => { ART[key] = img; };
+// 오리지널 몬스터를 캔버스로 직접 그립니다. 나중에 직접 만든 PNG 스프라이트로 바꿀 수 있어요.
+function drawCreature(c, x, y, o) {
+  const p = POKEMON[o.key] || POKEMON.volta, h = o.crouch ? 62 : 100;
+  const bob = o.crouch ? 0 : Math.sin((o.t || 0) / 200) * 2;
+  c.save(); c.translate(x, y);
+  c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(0, 2, 34, 8, 0, 0, 7); c.fill();
+  c.scale(o.face || 1, 1); c.translate(0, bob);
+  c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.35)'; c.fillStyle = p.color;
+  const t = p.type, top = -h;
+  c.beginPath();
+  if (t === 'ELECTRIC') { c.moveTo(-18, top + 8); c.lineTo(-30, top - 28); c.lineTo(-4, top + 4); c.moveTo(6, top + 4); c.lineTo(26, top - 28); c.lineTo(22, top + 10); c.moveTo(-28, -h * .3); c.lineTo(-50, -h * .5); c.lineTo(-38, -h * .5); c.lineTo(-56, -h * .78); c.lineTo(-30, -h * .45); }
+  else if (t === 'FIRE') { c.fillStyle = '#ffb347'; c.moveTo(-10, top + 6); c.quadraticCurveTo(-6, top - 30, 8, top - 34); c.quadraticCurveTo(6, top - 10, 14, top + 6); c.moveTo(-26, -h * .25); c.quadraticCurveTo(-52, -h * .3, -46, -h * .62); c.quadraticCurveTo(-34, -h * .4, -24, -h * .4); }
+  else if (t === 'WATER') { c.moveTo(-6, top + 4); c.quadraticCurveTo(-4, top - 34, 20, top - 22); c.quadraticCurveTo(8, top - 12, 12, top + 8); c.moveTo(-26, -h * .2); c.lineTo(-52, -h * .1); c.lineTo(-44, -h * .45); }
+  else if (t === 'GRASS') { c.fillStyle = '#4fae6a'; c.ellipse(-2, top - 8, 9, 24, .5, 0, 7); c.moveTo(-26, -h * .2); c.quadraticCurveTo(-54, -h * .2, -48, -h * .55); }
+  else if (t === 'NORMAL') { c.arc(-18, top + 4, 11, 0, 7); c.moveTo(30, top + 4); c.arc(18, top + 4, 11, 0, 7); c.moveTo(-26, -h * .3); c.arc(-42, -h * .36, 16, 0, 7); }
+  else { c.fillStyle = '#7a5ad6'; c.moveTo(-20, top + 8); c.lineTo(-14, top - 22); c.lineTo(-2, top + 4); c.moveTo(4, top + 4); c.lineTo(16, top - 22); c.lineTo(22, top + 10); }
+  c.fill(); c.stroke();
+  c.fillStyle = p.color; c.beginPath(); c.ellipse(0, -h / 2, 32, h / 2, 0, 0, 7); c.fill(); c.stroke();
+  c.fillStyle = 'rgba(255,255,255,.22)'; c.beginPath(); c.ellipse(-8, -h * .72, 12, h * .14, 0, 0, 7); c.fill();
+  c.fillStyle = '#fff'; c.beginPath(); c.arc(14, -h * .68, 7, 0, 7); c.fill();
+  c.fillStyle = '#1b1f3a'; c.beginPath(); c.arc(16, -h * .68, 3.5, 0, 7); c.fill();
+  c.fillStyle = 'rgba(255,110,150,.55)'; c.beginPath(); c.arc(22, -h * .5, 5, 0, 7); c.fill();
+  const fy = o.crouch ? -22 : -62;
+  c.fillStyle = p.color; c.beginPath();
+  if (o.act === 'mid' || o.act === 'low' || o.act === 'special') c.arc(48, o.act === 'low' ? -18 : fy, 13, 0, 7); else c.arc(28, -h * .38, 9, 0, 7);
+  c.fill(); c.stroke();
+  if (o.guard) { c.strokeStyle = 'rgba(125,234,255,.9)'; c.lineWidth = 5; c.beginPath(); c.arc(30, -h / 2, h * .62, -1.1, 1.1); c.stroke(); }
+  c.restore();
+}
+const PORTRAITS = {};
+function artUrl(key) {
+  if (PORTRAITS[key]) return PORTRAITS[key];
+  const cv = document.createElement('canvas'); cv.width = 150; cv.height = 150;
+  drawCreature(cv.getContext('2d'), 75, 138, { key, face: 1, t: 0 });
+  return (PORTRAITS[key] = cv.toDataURL());
 }
 
 const canvas = $('gameCanvas');
 const ctx = canvas.getContext('2d');
 const state = {
-  selectedPokemon: 'pikachu', nickname: 'PLAYER', roomCode: '', role: null,
+  selectedPokemon: 'volta', nickname: 'PLAYER', roomCode: '', role: null,
   supabase: null, channel: null, userId: makeId(), presenceRecords: [], remote: null,
   self: null, connected: false, phase: 'lobby', startAt: 0, roundEndAt: 0,
   sentStart: false, resultShown: false, lastStateAt: 0, lastFrameAt: 0,
@@ -35,10 +66,6 @@ const state = {
 
 function makeId() {
   return (globalThis.crypto?.randomUUID?.() || `p-${Math.random().toString(36).slice(2)}-${Date.now()}`);
-}
-function artUrl(key) {
-  const p = POKEMON[key] || POKEMON.pikachu;
-  return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${p.id}.png`;
 }
 function setMessage(message, kind = '') {
   const el = $('lobbyMessage');
@@ -57,8 +84,8 @@ function showToast(message) {
   toast.classList.add('show');
   state.lastToast = performance.now();
 }
-function currentPokemon() { return POKEMON[state.selectedPokemon] || POKEMON.pikachu; }
-function remotePokemon() { return POKEMON[state.remote?.pokemonId] || POKEMON.pikachu; }
+function currentPokemon() { return POKEMON[state.selectedPokemon] || POKEMON.volta; }
+function remotePokemon() { return POKEMON[state.remote?.pokemonId] || POKEMON.volta; }
 
 // Character selection
 $('pokemonGrid').addEventListener('click', (event) => {
@@ -180,8 +207,8 @@ function createSelf() {
   const p = currentPokemon();
   return {
     id: state.userId, nickname: state.nickname, pokemonId: state.selectedPokemon,
-    x: 220, y: 270, tx: 220, ty: 270, hp: p.hp, maxHp: p.hp,
-    dirX: 1, dirY: 0, role: 'P1', invulnerableUntil: 0
+    x: 220, y: GY, tx: 220, ty: GY, hp: p.hp, maxHp: p.hp,
+    dirX: 1, dirY: 0, role: 'P1', invulnerableUntil: 0, face: 1, vy: 0, onGround: true, crouch: false, guard: false, act: '', actUntil: 0, pend: null
   };
 }
 
@@ -211,9 +238,9 @@ function refreshPresence() {
   if (other) {
     if (!state.remote || state.remote.id !== other.userId) {
       state.remote = {
-        id: other.userId, nickname: other.nickname || 'TRAINER', pokemonId: other.pokemonId || 'pikachu',
-        x: state.role === 'P1' ? 740 : 220, y: 270, tx: state.role === 'P1' ? 740 : 220, ty: 270,
-        hp: (POKEMON[other.pokemonId] || POKEMON.pikachu).hp, maxHp: (POKEMON[other.pokemonId] || POKEMON.pikachu).hp,
+        id: other.userId, nickname: other.nickname || 'TRAINER', pokemonId: other.pokemonId || 'volta',
+        x: state.role === 'P1' ? 740 : 220, y: GY, tx: state.role === 'P1' ? 740 : 220, ty: GY,
+        hp: (POKEMON[other.pokemonId] || POKEMON.volta).hp, maxHp: (POKEMON[other.pokemonId] || POKEMON.volta).hp,
         dirX: state.role === 'P1' ? -1 : 1
       };
     } else {
@@ -283,16 +310,16 @@ function resetMatch(startAt) {
   state.self.hp = mine.hp;
   state.self.maxHp = mine.hp;
   state.self.x = state.role === 'P1' ? 220 : 740;
-  state.self.y = 270;
+  state.self.y = GY;
   state.self.tx = state.self.x;
-  state.self.ty = 270;
+  state.self.ty = GY;
   state.self.dirX = state.role === 'P1' ? 1 : -1;
   state.remote.hp = theirs.hp;
   state.remote.maxHp = theirs.hp;
   state.remote.x = state.role === 'P1' ? 740 : 220;
-  state.remote.y = 270;
+  state.remote.y = GY;
   state.remote.tx = state.remote.x;
-  state.remote.ty = 270;
+  state.remote.ty = GY;
   state.bullets = [];
   state.remoteBullets = [];
   state.lastAttack = 0;
@@ -314,13 +341,13 @@ function broadcastState(force = false) {
   const s = state.self;
   broadcast('state', {
     userId: state.userId, nickname: s.nickname, pokemonId: s.pokemonId,
-    x: s.x, y: s.y, hp: s.hp, maxHp: s.maxHp, dirX: s.dirX, dirY: s.dirY
+    x: s.x, y: s.y, hp: s.hp, maxHp: s.maxHp, dirX: s.face, crouch: s.crouch, guard: s.guard, act: s.act
   });
 }
 function receivePlayerState(p) {
   if (!p || p.userId === state.userId) return;
   if (!state.remote || state.remote.id !== p.userId) {
-    state.remote = { id: p.userId, nickname: p.nickname || 'TRAINER', pokemonId: p.pokemonId || 'pikachu', x: p.x || 740, y: p.y || 270, tx: p.x || 740, ty: p.y || 270, hp: p.hp ?? 100, maxHp: p.maxHp ?? 100, dirX: p.dirX || -1, dirY: p.dirY || 0 };
+    state.remote = { id: p.userId, nickname: p.nickname || 'TRAINER', pokemonId: p.pokemonId || 'volta', x: p.x || 740, y: p.y || GY, tx: p.x || 740, ty: p.y || GY, hp: p.hp ?? 100, maxHp: p.maxHp ?? 100, dirX: p.dirX || -1, dirY: p.dirY || 0 };
   }
   const r = state.remote;
   r.nickname = p.nickname || r.nickname;
@@ -330,7 +357,7 @@ function receivePlayerState(p) {
   r.hp = Number.isFinite(p.hp) ? p.hp : r.hp;
   r.maxHp = Number.isFinite(p.maxHp) ? p.maxHp : r.maxHp;
   r.dirX = p.dirX || r.dirX;
-  r.dirY = p.dirY || r.dirY;
+  r.crouch = !!p.crouch; r.guard = !!p.guard; r.act = p.act || '';
   updateScoreboard();
 }
 function receiveAttack(p) {
@@ -339,14 +366,19 @@ function receiveAttack(p) {
 }
 function receiveHit(p) {
   if (!p || p.senderId === state.userId || p.targetId !== state.userId || !state.self) return;
-  const now = Date.now();
-  if (now < state.self.invulnerableUntil || state.resultShown) return;
-  state.self.hp = Math.max(0, state.self.hp - Math.max(1, Number(p.damage) || 1));
-  state.self.invulnerableUntil = now + 180;
-  addBurst(state.self.x, state.self.y, '#ff739f', 14);
-  showToast(`${p.moveName || 'ATTACK'}  -${p.damage} HP`);
-  updateScoreboard();
-  broadcastState(true);
+  const s = state.self, now = Date.now();
+  if (now < s.invulnerableUntil || state.resultShown) return;
+  let dmg = Math.max(1, Number(p.damage) || 1);
+  if (s.guard && (p.fromX - s.x) * s.face >= 0) {
+    dmg = Math.max(1, Math.round(dmg * .15)); showToast(`GUARD!  -${dmg}`);
+    s.x = clamp(s.x - s.face * 10, 40, W - 40); addBurst(s.x + s.face * 36, s.y - 60, '#7deaff', 8);
+  } else {
+    s.act = 'hit'; s.actUntil = now + 240; s.pend = null;
+    s.x = clamp(s.x - s.face * 28, 40, W - 40); addBurst(s.x, s.y - 60, '#ff739f', 14);
+    showToast(`${p.moveName || 'HIT'}  -${dmg} HP`);
+  }
+  s.hp = Math.max(0, s.hp - dmg); s.invulnerableUntil = now + 180;
+  updateScoreboard(); broadcastState(true);
 }
 
 function updateScoreboard() {
@@ -363,18 +395,19 @@ function updateScoreboard() {
 // Keyboard and touch input
 window.addEventListener('keydown', (e) => {
   const key = e.key.toLowerCase();
-  if (['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' ','shift'].includes(key)) e.preventDefault();
+  if (['w','a','s','d','l','arrowup','arrowdown','arrowleft','arrowright',' '].includes(key)) e.preventDefault();
   state.keys[key] = true;
   if (e.repeat) return;
-  if (key === 'j') fireAttack(false);
-  if (key === 'k') fireAttack(true);
-  if (key === 'shift') dash();
+  if (key === 'j') attack(false);
+  if (key === 'k') attack(true);
 });
 window.addEventListener('keyup', (e) => { state.keys[e.key.toLowerCase()] = false; });
-window.addEventListener('blur', () => { state.keys = {}; state.move = { x: 0, y: 0 }; resetStick(); });
-$('attackButton').addEventListener('pointerdown', (e) => { e.preventDefault(); fireAttack(false); });
-$('specialButton').addEventListener('pointerdown', (e) => { e.preventDefault(); fireAttack(true); });
-$('dashButton').addEventListener('pointerdown', (e) => { e.preventDefault(); dash(); });
+window.addEventListener('blur', () => { state.keys = {}; state.guardBtn = false; state.move = { x: 0, y: 0 }; resetStick(); });
+$('attackButton').addEventListener('pointerdown', (e) => { e.preventDefault(); attack(false); });
+$('specialButton').addEventListener('pointerdown', (e) => { e.preventDefault(); attack(true); });
+const gb = $('dashButton');
+gb.addEventListener('pointerdown', (e) => { e.preventDefault(); state.guardBtn = true; });
+['pointerup', 'pointerleave', 'pointercancel'].forEach((n) => gb.addEventListener(n, () => { state.guardBtn = false; }));
 
 let stickPointer = null;
 $('stickArea').addEventListener('pointerdown', (e) => {
@@ -400,57 +433,60 @@ function updateStick(e) {
 }
 function resetStick() { $('stickKnob').style.transform = 'translate(0,0)'; }
 
-function getInputVector() {
-  let x = state.move.x;
-  let y = state.move.y;
-  if (state.keys.w || state.keys.arrowup) y -= 1;
-  if (state.keys.s || state.keys.arrowdown) y += 1;
-  if (state.keys.a || state.keys.arrowleft) x -= 1;
-  if (state.keys.d || state.keys.arrowright) x += 1;
-  const len = Math.hypot(x, y);
-  return len > 1 ? { x: x / len, y: y / len } : { x, y };
-}
-function fireAttack(special) {
-  if (state.phase !== 'playing' || !state.self || !state.remote) return;
-  const now = Date.now();
-  const p = currentPokemon();
-  if (special && now - state.lastSpecial < 4200) return;
-  if (!special && now - state.lastAttack < p.cooldown) return;
-  if (special) state.lastSpecial = now; else state.lastAttack = now;
-  let dx = state.remote.x - state.self.x;
-  let dy = state.remote.y - state.self.y;
-  let len = Math.hypot(dx, dy) || 1;
-  dx /= len; dy /= len;
-  state.self.dirX = dx; state.self.dirY = dy;
-  const speed = p.projectileSpeed * (special ? .88 : 1);
-  const radius = special ? 17 : 10;
-  const damage = Math.round(p.damage * (special ? 2.05 : 1));
-  const bullet = {
-    x: state.self.x + dx * 43, y: state.self.y + dy * 43,
-    vx: dx * speed, vy: dy * speed,
-    radius, damage, color: special ? '#ffffff' : p.color,
-    life: 1100, special, owner: true, moveName: special ? p.special : p.type
-  };
-  state.bullets.push(bullet);
-  broadcast('attack', { x: bullet.x, y: bullet.y, vx: bullet.vx, vy: bullet.vy, radius, color: bullet.color, life: bullet.life, special, moveName: bullet.moveName });
-  addBurst(bullet.x, bullet.y, bullet.color, special ? 10 : 5);
-  if (special) showToast(p.special);
-}
-function dash() {
-  if (state.phase !== 'playing' || !state.self) return;
-  const now = Date.now();
-  if (now - state.lastDash < 1500) return;
-  state.lastDash = now;
-  const input = getInputVector();
-  let dx = input.x, dy = input.y;
-  if (!dx && !dy) { dx = state.self.dirX || (state.role === 'P1' ? 1 : -1); dy = state.self.dirY || 0; }
-  const len = Math.hypot(dx, dy) || 1;
-  state.self.x = clamp(state.self.x + dx / len * 82, 48, W - 48);
-  state.self.y = clamp(state.self.y + dy / len * 82, 55, H - 55);
-  addBurst(state.self.x, state.self.y, currentPokemon().color, 12);
-  broadcastState(true);
-}
 function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+function getInput() {
+  const k = state.keys, m = state.move;
+  return {
+    left: k.a || k.arrowleft || m.x < -.35 ? 1 : 0, right: k.d || k.arrowright || m.x > .35 ? 1 : 0,
+    up: k.w || k.arrowup || k[' '] || m.y < -.6, down: k.s || k.arrowdown || m.y > .6, guard: !!(k.l || state.guardBtn)
+  };
+}
+function attack(special) {
+  if (state.phase !== 'playing' || !state.self || !state.remote) return;
+  const s = state.self, p = currentPokemon(), now = Date.now();
+  if (now < s.actUntil || s.guard) return;
+  if (special) {
+    if (now - state.lastSpecial < 3500) return;
+    state.lastSpecial = now; s.act = 'special'; s.actUntil = now + 380;
+    const b = { x: s.x + s.face * 46, y: s.y - (s.crouch ? 30 : 70), vx: s.face * p.proj, vy: 0, radius: 16, damage: Math.round(p.damage * 1.8), color: p.color, life: 1400, special: true, moveName: p.special };
+    state.bullets.push(b);
+    broadcast('attack', { x: b.x, y: b.y, vx: b.vx, vy: 0, radius: 16, color: b.color, life: b.life, special: true });
+    addBurst(b.x, b.y, b.color, 10); showToast(p.special);
+  } else {
+    if (now - state.lastAttack < p.cd) return;
+    state.lastAttack = now;
+    const kind = s.onGround && s.crouch ? 'low' : 'mid';
+    s.act = kind; s.actUntil = now + 300; s.pend = { at: now + 110, kind };
+  }
+}
+function meleeHit(kind) {
+  const s = state.self, r = state.remote, p = currentPokemon();
+  if (!r || state.phase !== 'playing') return;
+  const dx = (r.x - s.x) * s.face;
+  if (dx < -10 || dx > 108 || Math.abs(r.y - s.y) > 70) return;
+  if (kind === 'low' && r.y < GY - 6) return;   // 점프 중이면 하단 공격 회피
+  if (kind === 'mid' && r.crouch) return;        // 앉으면 중단 공격 회피
+  const dmg = kind === 'low' ? Math.round(p.damage * .9) : p.damage;
+  broadcast('hit', { targetId: r.id, damage: dmg, moveName: kind === 'low' ? 'LOW KICK' : 'PUNCH', fromX: s.x });
+  addBurst(r.x, r.y - (kind === 'low' ? 20 : 62), '#ffffff', 8);
+}
+function stepFighters(dt) {
+  const s = state.self, r = state.remote, p = currentPokemon(), k = dt / 16.67, now = Date.now(), i = getInput();
+  if (now >= s.actUntil) s.act = '';
+  const busy = now < s.actUntil;
+  s.guard = !!i.guard && s.onGround && !busy;
+  s.crouch = s.onGround && !!i.down && !busy;
+  if (!busy && !s.guard && !s.crouch) {
+    s.x = clamp(s.x + (i.right - i.left) * p.speed * k, 40, W - 40);
+    if (s.onGround && i.up) { s.vy = -14; s.onGround = false; }
+  }
+  if (!s.onGround) { s.vy += .75 * k; s.y += s.vy * k; if (s.y >= GY) { s.y = GY; s.vy = 0; s.onGround = true; } }
+  if (!busy) s.face = r.x >= s.x ? 1 : -1;
+  if (s.pend && now >= s.pend.at) { meleeHit(s.pend.kind); s.pend = null; }
+  r.x += (r.tx - r.x) * .32; r.y += (r.ty - r.y) * .32; r.face = r.dirX > 0 ? 1 : -1;
+  const gap = Math.abs(r.x - s.x);
+  if (gap < 44 && Math.abs(r.y - s.y) < 60) s.x = clamp(s.x - (Math.sign(r.x - s.x) || 1) * (44 - gap) / 2, 40, W - 40);
+}
 
 function gameLoop(now) {
   state.raf = requestAnimationFrame(gameLoop);
@@ -478,14 +514,7 @@ function updateGame(dt, now) {
     }
   }
   if (state.phase === 'playing' && state.self && state.remote) {
-    const v = getInputVector();
-    const p = currentPokemon();
-    const step = p.speed * dt / 16.67;
-    state.self.x = clamp(state.self.x + v.x * step, 46, W - 46);
-    state.self.y = clamp(state.self.y + v.y * step, 55, H - 55);
-    if (v.x || v.y) { state.self.dirX = v.x; state.self.dirY = v.y; }
-    state.remote.x += (state.remote.tx - state.remote.x) * .32;
-    state.remote.y += (state.remote.ty - state.remote.y) * .32;
+    stepFighters(dt);
     updateBullets(dt);
     updateRemoteBullets(dt);
     updateParticles(dt);
@@ -507,33 +536,20 @@ function updateGame(dt, now) {
   if (now - state.lastToast > 1600) $('gameToast').classList.remove('show');
 }
 function updateBullets(dt) {
-  const next = [];
-  for (const b of state.bullets) {
-    b.x += b.vx * dt / 16.67;
-    b.y += b.vy * dt / 16.67;
-    b.life -= dt;
-    const hit = Math.hypot(b.x - state.remote.x, b.y - state.remote.y) < b.radius + 30;
-    if (hit && b.life > 0) {
-      if (Date.now() >= (state.self.nextHitAllowed || 0)) {
-        state.self.nextHitAllowed = Date.now() + 230;
-        broadcast('hit', { targetId: state.remote.id, damage: b.damage, moveName: b.moveName });
-        addBurst(b.x, b.y, b.color, 16);
-      }
-      continue;
+  const k = dt / 16.67, r = state.remote;
+  state.bullets = state.bullets.filter((b) => {
+    b.x += b.vx * k; b.life -= dt;
+    if (b.x < -20 || b.x > W + 20 || b.life <= 0) return false;
+    if (r && Math.abs(b.x - r.x) < b.radius + 24 && b.y > r.y - (r.crouch ? 62 : 100) - b.radius && b.y < r.y + b.radius) {
+      broadcast('hit', { targetId: r.id, damage: b.damage, moveName: b.moveName, fromX: b.x - Math.sign(b.vx) * 12 });
+      addBurst(b.x, b.y, b.color, 10); return false;
     }
-    if (b.life > 0 && b.x > -30 && b.x < W + 30 && b.y > -30 && b.y < H + 30) next.push(b);
-  }
-  state.bullets = next;
+    return true;
+  });
 }
 function updateRemoteBullets(dt) {
-  const next = [];
-  for (const b of state.remoteBullets) {
-    b.x += b.vx * dt / 16.67;
-    b.y += b.vy * dt / 16.67;
-    b.life -= dt;
-    if (b.life > 0 && b.x > -30 && b.x < W + 30 && b.y > -30 && b.y < H + 30) next.push(b);
-  }
-  state.remoteBullets = next;
+  const k = dt / 16.67;
+  state.remoteBullets = state.remoteBullets.filter((b) => { b.x += b.vx * k; b.life -= dt; return b.life > 0 && b.x > -30 && b.x < W + 30; });
 }
 function addBurst(x, y, color, count) {
   for (let i = 0; i < count; i++) {
@@ -548,74 +564,22 @@ function updateParticles(dt) {
 }
 
 function drawArena(now) {
-  const bg = ctx.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, '#14233a'); bg.addColorStop(1, '#091323');
-  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-  // subtle stadium grid
-  ctx.save();
-  ctx.strokeStyle = 'rgba(125,180,220,.075)'; ctx.lineWidth = 1;
-  for (let x = 0; x <= W; x += 48) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
-  for (let y = 0; y <= H; y += 48) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-  ctx.restore();
-  // arena rings
-  ctx.save();
-  ctx.strokeStyle = 'rgba(117,194,235,.22)'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.ellipse(W / 2, H / 2, 355, 205, 0, 0, Math.PI * 2); ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,255,255,.07)'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.ellipse(W / 2, H / 2, 270, 145, 0, 0, Math.PI * 2); ctx.stroke();
-  ctx.setLineDash([7, 11]); ctx.strokeStyle = 'rgba(125,194,235,.12)';
-  ctx.beginPath(); ctx.moveTo(W / 2, 38); ctx.lineTo(W / 2, H - 38); ctx.stroke(); ctx.setLineDash([]);
-  ctx.fillStyle = 'rgba(255,255,255,.035)'; ctx.beginPath(); ctx.arc(W / 2, H / 2, 54, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-
-  if (state.self) drawPokemon(state.self, currentPokemon(), true, now);
-  if (state.remote) drawPokemon(state.remote, remotePokemon(), false, now);
-  for (const b of [...state.bullets, ...state.remoteBullets]) drawBullet(b, now);
-  for (const p of state.particles) {
-    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-    ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#0e1a3a'); g.addColorStop(.7, '#27306b'); g.addColorStop(1, '#3a2a6b');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(255,255,255,.06)';
+  for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.arc(80 + i * 170, GY - 130 - (i % 3) * 40, 50 + (i % 2) * 20, 0, 7); ctx.fill(); }
+  ctx.fillStyle = '#161b3a'; ctx.fillRect(0, GY, W, H - GY);
+  ctx.fillStyle = '#5ce5ff'; ctx.fillRect(0, GY, W, 3);
+  const s = state.self, r = state.remote, t = Date.now();
+  if (r) drawCreature(ctx, r.x, r.y, { key: r.pokemonId, face: r.face, crouch: r.crouch, guard: r.guard, act: r.act, t: now });
+  if (s) drawCreature(ctx, s.x, s.y, { key: s.pokemonId, face: s.face, crouch: s.crouch, guard: s.guard, act: t < s.actUntil ? s.act : '', t: now });
+  for (const b of [...state.bullets, ...state.remoteBullets]) {
+    ctx.fillStyle = b.color; ctx.shadowColor = b.color; ctx.shadowBlur = 18;
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.radius, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
   }
+  for (const p of state.particles) { ctx.globalAlpha = Math.max(0, p.life / p.maxLife); ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, p.size, p.size); }
   ctx.globalAlpha = 1;
-  if (!state.remote) {
-    ctx.fillStyle = 'rgba(200,220,255,.55)'; ctx.font = '700 15px Pretendard, sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('WAITING FOR ANOTHER TRAINER', W / 2, H - 28);
-  }
-}
-function drawPokemon(player, pokemon, isSelf, now) {
-  if (!player) return;
-  const x = player.x, y = player.y;
-  const image = ART[player.pokemonId];
-  const isFlashing = isSelf && Date.now() < (player.invulnerableUntil || 0) && Math.floor(now / 45) % 2 === 0;
-  ctx.save();
-  ctx.globalAlpha = isFlashing ? .45 : 1;
-  ctx.fillStyle = isSelf ? 'rgba(65,190,255,.22)' : 'rgba(255,90,160,.2)';
-  ctx.beginPath(); ctx.ellipse(x, y + 27, 38, 13, 0, 0, Math.PI * 2); ctx.fill();
-  if (image && image.complete && image.naturalWidth) {
-    ctx.shadowColor = pokemon.color; ctx.shadowBlur = 17;
-    ctx.drawImage(image, x - 49, y - 61, 98, 98);
-  } else {
-    ctx.fillStyle = pokemon.color; ctx.shadowColor = pokemon.color; ctx.shadowBlur = 20;
-    ctx.beginPath(); ctx.arc(x, y, 28, 0, Math.PI * 2); ctx.fill();
-    ctx.shadowBlur = 0; ctx.fillStyle = '#172034'; ctx.font = '800 12px Pretendard'; ctx.textAlign = 'center'; ctx.fillText(pokemon.en.slice(0, 3), x, y + 4);
-  }
-  ctx.restore();
-  // nameplate
-  ctx.save();
-  ctx.fillStyle = 'rgba(5,11,24,.76)'; ctx.strokeStyle = isSelf ? 'rgba(92,210,255,.45)' : 'rgba(255,118,180,.45)';
-  roundRect(ctx, x - 51, y - 67, 102, 20, 7); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#eff5ff'; ctx.font = '700 10px Pretendard, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(player.nickname || 'TRAINER', x, y - 53, 92);
-  ctx.restore();
-}
-function drawBullet(b, now) {
-  ctx.save();
-  ctx.shadowColor = b.color; ctx.shadowBlur = b.special ? 24 : 13;
-  ctx.fillStyle = b.color;
-  ctx.beginPath(); ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2); ctx.fill();
-  if (b.special) {
-    ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(b.x, b.y, b.radius + 5 + Math.sin(now / 55) * 2, 0, Math.PI * 2); ctx.stroke();
-  }
-  ctx.restore();
 }
 function roundRect(c, x, y, w, h, r) {
   c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
@@ -663,3 +627,9 @@ async function leaveRoom(silent = false) {
 if (!(window.GAME_CONFIG?.SUPABASE_URL && window.GAME_CONFIG?.SUPABASE_KEY)) {
   setConnection('SETUP REQUIRED', false);
 }
+
+// 로비: 선택 카드와 히어로 이미지를 오리지널 몬스터로 구성
+$('pokemonGrid').innerHTML = Object.entries(POKEMON).map(([key, p], i) =>
+  `<button class="pokemon-card${i === 0 ? ' selected' : ''}" type="button" data-pokemon="${key}" aria-pressed="${i === 0}"><img src="${artUrl(key)}" alt="${p.name}"><span class="pokemon-name">${p.name}</span><span class="pokemon-type ${p.type.toLowerCase()}">${p.type}</span></button>`).join('');
+$('selectedPokemonTag').textContent = `${currentPokemon().en} SELECTED`;
+$('heroImg').src = artUrl('volta');
