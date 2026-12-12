@@ -73,36 +73,58 @@ const SFX = {
 // ===== 배경음악 (BGM: bgm/lobby.mp3, bgm/battle.mp3) =====
 const BGM = {
   tracks: {
-    lobby:  Object.assign(new Audio('bgm/lobby.mp3'),  { loop: true, volume: 0.35 }),
-    battle: Object.assign(new Audio('bgm/battle.mp3'), { loop: true, volume: 0.4 })
+    lobby:  Object.assign(new Audio('bgm/lobby.mp3'),  { loop: true, preload: 'auto', volume: 0.45 }),
+    battle: Object.assign(new Audio('bgm/battle.mp3'), { loop: true, preload: 'auto', volume: 0.5 })
   },
   currentName: null,
+  unlocked: false,
+  init() {
+    for (const [name, tr] of Object.entries(this.tracks)) {
+      tr.addEventListener('canplay', () => {
+        if (SFX.enabled && this.currentName === name && tr.paused) {
+          tr.play().catch(() => {});
+        }
+      });
+      tr.addEventListener('error', () => {
+        console.warn(`BGM load failed: bgm/${name}.mp3`);
+      });
+    }
+  },
   play(name) {
     if (!SFX.enabled) return;
-    if (this.currentName === name && this.tracks[name] && !this.tracks[name].paused) return;
-    this.stop();
     const tr = this.tracks[name];
     if (!tr) return;
+    if (this.currentName === name && !tr.paused) return;
+    if (this.currentName !== name) this.stop();
     this.currentName = name;
-    tr.currentTime = 0;
-    tr.play().catch(() => {});
+    const p = tr.play();
+    if (p && typeof p.then === 'function') {
+      p.then(() => {
+        this.unlocked = true;
+        window.removeEventListener('click', unlockBgm);
+        window.removeEventListener('touchend', unlockBgm);
+        window.removeEventListener('keydown', unlockBgm);
+      }).catch((err) => {
+        console.warn('BGM play blocked/deferred:', err?.name || err);
+      });
+    }
   },
   stop() {
     if (this.currentName && this.tracks[this.currentName]) {
       const tr = this.tracks[this.currentName];
       tr.pause();
-      tr.currentTime = 0;
+      try { tr.currentTime = 0; } catch {}
     }
     this.currentName = null;
   }
 };
-// 브라우저 자동재생 정책 대응: 첫 입력 시 로비 BGM 시작
+BGM.init();
 const unlockBgm = () => {
-  if (SFX.enabled && state.phase === 'lobby') BGM.play('lobby');
-  window.removeEventListener('pointerdown', unlockBgm);
-  window.removeEventListener('keydown', unlockBgm);
+  if (!SFX.enabled || BGM.unlocked) return;
+  BGM.play(state.phase === 'lobby' ? 'lobby' : 'battle');
 };
-window.addEventListener('pointerdown', unlockBgm);
+window.addEventListener('click', unlockBgm);
+window.addEventListener('touchend', unlockBgm);
 window.addEventListener('keydown', unlockBgm);
 
 
