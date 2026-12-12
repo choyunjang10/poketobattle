@@ -27,7 +27,7 @@ img,canvas{image-rendering:pixelated}
 .pokemon-card:hover{background:#f2fbe4;border-color:#7bd34f}
 .pokemon-card.selected{background:#d8f5c2;border-color:#2e8f4a;box-shadow:3px 3px 0 #2e8f4a}
 .pokemon-card.selected:after{color:#1f6b36}
-.electric{color:#b88a00}.fire{color:#d8542a}.water{color:#2f7fd1}.grass{color:#2f8f4a}.normal{color:#7a6f5f}.ghost{color:#7d55c9}
+.electric{color:#b88a00}.fire{color:#d8542a}.water{color:#2f7fd1}.grass{color:#2f8f4a}.normal{color:#7a6f5f}.ghost{color:#7d55c9}.steel{color:#4e7d96}
 .type-legend{border-top:3px dashed #d7bf93}
 .live-pill{color:#1f6b36;background:#d8f5c2;border:2px solid #2e8f4a;border-radius:0}
 .copy-btn,.leave-btn{color:#5a3b22;border:2px solid var(--line);border-radius:0;background:#ffe9a8}

@@ -7,12 +7,13 @@ const ROOM_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 const GY = 440;
 const POKEMON = {
-  volta: { name: '볼티',   en: 'VOLTI',  type: 'ELECTRIC', speed: 4.3, damage: 9,  proj: 9,   cd: 340, hp: 100, color: '#f5d64d', special: 'SPARK BOLT' },
-  ember: { name: '엠버',   en: 'EMBER',  type: 'FIRE',     speed: 3.6, damage: 12, proj: 7.5, cd: 420, hp: 105, color: '#ff895e', special: 'FLARE SHOT' },
-  marin: { name: '마린',   en: 'MARIN',  type: 'WATER',    speed: 3.4, damage: 10, proj: 7,   cd: 400, hp: 120, color: '#65c5fa', special: 'WAVE SHOT' },
-  leafy: { name: '리피',   en: 'LEAFY',  type: 'GRASS',    speed: 3.7, damage: 11, proj: 7.2, cd: 410, hp: 115, color: '#83d28b', special: 'LEAF CUTTER' },
-  fluff: { name: '플러프', en: 'FLUFF',  type: 'NORMAL',   speed: 4.6, damage: 8,  proj: 9.5, cd: 320, hp: 95,  color: '#d8aa72', special: 'DASH BEAM' },
-  shade: { name: '쉐이드', en: 'SHADE',  type: 'GHOST',    speed: 3.8, damage: 13, proj: 6.8, cd: 450, hp: 95,  color: '#ae8af8', special: 'SHADOW ORB' }
+  volta:     { name: '볼티',     en: 'VOLTI',     type: 'ELECTRIC', speed: 4.3, damage: 9,  proj: 9,   cd: 340, hp: 100, color: '#f5d64d', special: 'SPARK BOLT' },
+  ember:     { name: '엠버',     en: 'EMBER',     type: 'FIRE',     speed: 3.6, damage: 12, proj: 7.5, cd: 420, hp: 105, color: '#ff895e', special: 'FLARE SHOT' },
+  marin:     { name: '마린',     en: 'MARIN',     type: 'WATER',    speed: 3.4, damage: 10, proj: 7,   cd: 400, hp: 120, color: '#65c5fa', special: 'WAVE SHOT' },
+  leafy:     { name: '리피',     en: 'LEAFY',     type: 'GRASS',    speed: 3.7, damage: 11, proj: 7.2, cd: 410, hp: 115, color: '#83d28b', special: 'LEAF CUTTER' },
+  fluff:     { name: '플러프',   en: 'FLUFF',     type: 'NORMAL',   speed: 4.6, damage: 8,  proj: 9.5, cd: 320, hp: 95,  color: '#d8aa72', special: 'DASH BEAM' },
+  shade:     { name: '쉐이드',   en: 'SHADE',     type: 'GHOST',    speed: 3.8, damage: 13, proj: 6.8, cd: 450, hp: 95,  color: '#ae8af8', special: 'SHADOW ORB' },
+  metagross: { name: '메타그로스', en: 'METAGROSS', type: 'STEEL',    speed: 3.3, damage: 13, proj: 8.0, cd: 430, hp: 130, color: '#6cb4d8', special: 'METEOR MASH' }
 };
 
 // 오리지널 몬스터를 캔버스로 직접 그립니다. 나중에 직접 만든 PNG 스프라이트로 바꿀 수 있어요.
@@ -30,15 +31,16 @@ function drawCreature(c, x, y, o) {
   else if (t === 'WATER') { c.moveTo(-6, top + 4); c.quadraticCurveTo(-4, top - 34, 20, top - 22); c.quadraticCurveTo(8, top - 12, 12, top + 8); c.moveTo(-26, -h * .2); c.lineTo(-52, -h * .1); c.lineTo(-44, -h * .45); }
   else if (t === 'GRASS') { c.fillStyle = '#4fae6a'; c.ellipse(-2, top - 8, 9, 24, .5, 0, 7); c.moveTo(-26, -h * .2); c.quadraticCurveTo(-54, -h * .2, -48, -h * .55); }
   else if (t === 'NORMAL') { c.arc(-18, top + 4, 11, 0, 7); c.moveTo(30, top + 4); c.arc(18, top + 4, 11, 0, 7); c.moveTo(-26, -h * .3); c.arc(-42, -h * .36, 16, 0, 7); }
+  else if (t === 'STEEL') { c.fillStyle = '#8d99a6'; c.rect(-38, -h * .55, 16, 36); c.rect(22, -h * .55, 16, 36); }
   else { c.fillStyle = '#7a5ad6'; c.moveTo(-20, top + 8); c.lineTo(-14, top - 22); c.lineTo(-2, top + 4); c.moveTo(4, top + 4); c.lineTo(16, top - 22); c.lineTo(22, top + 10); }
   c.fill(); c.stroke();
-  c.fillStyle = p.color; c.beginPath(); c.ellipse(0, -h / 2, 32, h / 2, 0, 0, 7); c.fill(); c.stroke();
+  c.fillStyle = t === 'STEEL' ? '#8d99a6' : p.color; c.beginPath(); c.ellipse(0, -h / 2, 32, h / 2, 0, 0, 7); c.fill(); c.stroke();
   c.fillStyle = 'rgba(255,255,255,.22)'; c.beginPath(); c.ellipse(-8, -h * .72, 12, h * .14, 0, 0, 7); c.fill();
   c.fillStyle = '#fff'; c.beginPath(); c.arc(14, -h * .68, 7, 0, 7); c.fill();
   c.fillStyle = '#1b1f3a'; c.beginPath(); c.arc(16, -h * .68, 3.5, 0, 7); c.fill();
   c.fillStyle = 'rgba(255,110,150,.55)'; c.beginPath(); c.arc(22, -h * .5, 5, 0, 7); c.fill();
   const fy = o.crouch ? -22 : -62;
-  c.fillStyle = p.color; c.beginPath();
+  c.fillStyle = t === 'STEEL' ? '#d4a843' : p.color; c.beginPath();
   if (o.act === 'mid' || o.act === 'low' || o.act === 'special') c.arc(48, o.act === 'low' ? -18 : fy, 13, 0, 7); else c.arc(28, -h * .38, 9, 0, 7);
   c.fill(); c.stroke();
   if (o.guard) { c.strokeStyle = 'rgba(125,234,255,.9)'; c.lineWidth = 5; c.beginPath(); c.arc(30, -h / 2, h * .62, -1.1, 1.1); c.stroke(); }
@@ -394,7 +396,7 @@ function broadcastState(force = false) {
   const s = state.self;
   broadcast('state', {
     userId: state.userId, nickname: s.nickname, pokemonId: s.pokemonId,
-    x: s.x, y: s.y, hp: s.hp, maxHp: s.maxHp, dirX: s.face, crouch: s.crouch, guard: s.guard, act: s.act
+    x: s.x, y: s.y, hp: s.hp, maxHp: s.maxHp, dirX: s.face, crouch: s.crouch, guard: s.guard, act: s.act, moving: !!s.moving
   });
 }
 function receivePlayerState(p) {
@@ -410,7 +412,7 @@ function receivePlayerState(p) {
   r.hp = Number.isFinite(p.hp) ? p.hp : r.hp;
   r.maxHp = Number.isFinite(p.maxHp) ? p.maxHp : r.maxHp;
   r.dirX = p.dirX || r.dirX;
-  r.crouch = !!p.crouch; r.guard = !!p.guard; r.act = p.act || '';
+  r.crouch = !!p.crouch; r.guard = !!p.guard; r.act = p.act || ''; r.moving = !!p.moving;
   updateScoreboard();
 }
 function receiveAttack(p) {
@@ -656,7 +658,7 @@ function drawArena(now) {
   if (r) {
     if (r.act !== r._act) { r._act = r.act; r.actAt = now; }
     drawFighter(c, r.x, r.y, { key: r.pokemonId, face: r.face, crouch: r.crouch, guard: r.guard, act: r.act, t: now,
-      air: r.y < GY - 6, vy: r.y - (r._py ?? r.y), moving: Math.abs(r.tx - r.x) > 1.5 || !!r.cpuMoving, prog: Math.min(.999, (now - (r.actAt || 0)) / (ACT_MS[r.act] || 300)) });
+      air: r.y < GY - 6, vy: r.y - (r._py ?? r.y), moving: Math.abs(r.tx - r.x) > 1.5 || !!r.cpuMoving || !!r.moving, prog: Math.min(.999, (now - (r.actAt || 0)) / (ACT_MS[r.act] || 300)) });
     r._py = r.y;
   }
   if (s) {
