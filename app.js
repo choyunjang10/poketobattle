@@ -70,6 +70,42 @@ const SFX = {
   }
 };
 
+// ===== 배경음악 (BGM: bgm/lobby.mp3, bgm/battle.mp3) =====
+const BGM = {
+  tracks: {
+    lobby:  Object.assign(new Audio('bgm/lobby.mp3'),  { loop: true, volume: 0.35 }),
+    battle: Object.assign(new Audio('bgm/battle.mp3'), { loop: true, volume: 0.4 })
+  },
+  currentName: null,
+  play(name) {
+    if (!SFX.enabled) return;
+    if (this.currentName === name && this.tracks[name] && !this.tracks[name].paused) return;
+    this.stop();
+    const tr = this.tracks[name];
+    if (!tr) return;
+    this.currentName = name;
+    tr.currentTime = 0;
+    tr.play().catch(() => {});
+  },
+  stop() {
+    if (this.currentName && this.tracks[this.currentName]) {
+      const tr = this.tracks[this.currentName];
+      tr.pause();
+      tr.currentTime = 0;
+    }
+    this.currentName = null;
+  }
+};
+// 브라우저 자동재생 정책 대응: 첫 입력 시 로비 BGM 시작
+const unlockBgm = () => {
+  if (SFX.enabled && state.phase === 'lobby') BGM.play('lobby');
+  window.removeEventListener('pointerdown', unlockBgm);
+  window.removeEventListener('keydown', unlockBgm);
+};
+window.addEventListener('pointerdown', unlockBgm);
+window.addEventListener('keydown', unlockBgm);
+
+
 function drawCreature(c, x, y, o) {
   const p = POKEMON[o.key] || POKEMON.volta, h = o.crouch ? 62 : 100;
   const bob = o.crouch ? 0 : Math.sin((o.t || 0) / 200) * 2;
@@ -248,7 +284,12 @@ $('soundToggle').addEventListener('click', () => {
   SFX.enabled = !SFX.enabled;
   $('soundToggle').textContent = SFX.enabled ? 'SFX ON' : 'SFX OFF';
   $('soundToggle').setAttribute('aria-pressed', String(SFX.enabled));
-  if (SFX.enabled) SFX.play('count');
+  if (SFX.enabled) {
+    SFX.play('count');
+    BGM.play(state.phase === 'lobby' ? 'lobby' : 'battle');
+  } else {
+    BGM.stop();
+  }
 });
 
 // 캐릭터 선택
@@ -494,6 +535,7 @@ function beginCountdown(startAt) {
   $('roundLabel').textContent = `ROUND ${state.round}`;
   const st = STAGES[state.activeStage];
   $('connectionHint').textContent = `STAGE: ${st.en} (${st.desc})`;
+  BGM.play('battle');
 }
 
 function resetRound(startAt, nextRound, stageId) {
@@ -1277,6 +1319,7 @@ async function leaveRoom(silent = false) {
   $('overlayText').textContent = '친구가 같은 방 코드로 입장하면 대전이 시작돼.';
   $('createRoom').disabled = false; $('joinRoom').disabled = false;
   setConnection('OFFLINE LOBBY', false);
+  BGM.play('lobby');
   if (!silent) setMessage('대전에서 나왔어. 새 방을 만들거나 다른 방에 입장해줘.', 'good');
 }
 
