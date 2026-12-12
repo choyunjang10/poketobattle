@@ -15,6 +15,18 @@ const POKEMON = {
   metagross: { name: '메타그로스', en: 'METAGROSS', type: 'STEEL',    speed: 3.3, damage: 14, proj: 8.2, cd: 440, hp: 130, color: '#6cb4d8', special: 'METEOR MASH', exName: 'GIGA METEOR' }
 };
 
+const STAGES = {
+  meadow:  { id: 'meadow',  label: '초원',     en: 'GREEN MEADOW', desc: '양쪽 나무 발판 (지형 활용)',
+    platforms: [{ x: 150, y: 332, w: 160 }, { x: 650, y: 332, w: 160 }] },
+  volcano: { id: 'volcano', label: '화산',     en: 'MAGMA FORGE',  desc: '현무암 발판 + 중앙 용암 간헐천',
+    platforms: [{ x: 120, y: 338, w: 150 }, { x: 690, y: 338, w: 150 }], geyser: { x: 480, w: 64 } },
+  sky:     { id: 'sky',     label: '하늘신전', en: 'SKY TEMPLE',   desc: '움직이는 부유 발판 + 바람 점프대',
+    movingPlatform: { y: 318, w: 170 }, pads: [{ x: 145, w: 64 }, { x: 815, w: 64 }] },
+  cyber:   { id: 'cyber',   label: '사이버',   en: 'NEON CIRCUIT', desc: '부서지는 엄폐물 큐브 + 중앙 EX 충전 패드',
+    exPad: { x: 480, w: 110 }, crates: [{ x: 300, w: 46, h: 64 }, { x: 660, w: 46, h: 64 }] }
+};
+const STAGE_KEYS = Object.keys(STAGES);
+
 // ===== 레트로 효과음 (Web Audio API) =====
 const SFX = {
   ctx: null, enabled: true,
@@ -51,13 +63,13 @@ const SFX = {
     else if (kind === 'ex') { this.tone(440, 880, 0.12, 'sawtooth', 0.11); this.tone(660, 1320, 0.18, 'square', 0.09, 0.08); }
     else if (kind === 'dash') { this.tone(280, 520, 0.06, 'sine', 0.06); }
     else if (kind === 'jump') { this.tone(260, 490, 0.09, 'square', 0.05); }
+    else if (kind === 'pad') { this.tone(320, 880, 0.14, 'triangle', 0.08); }
     else if (kind === 'count') { this.tone(540, 540, 0.08, 'square', 0.06); }
     else if (kind === 'start') { this.tone(660, 990, 0.16, 'square', 0.09); }
     else if (kind === 'ko') { this.tone(360, 80, 0.35, 'sawtooth', 0.13); this.tone(240, 50, 0.4, 'square', 0.1, 0.1); }
   }
 };
 
-// 오리지널 몬스터 폴백 렌더링
 function drawCreature(c, x, y, o) {
   const p = POKEMON[o.key] || POKEMON.volta, h = o.crouch ? 62 : 100;
   const bob = o.crouch ? 0 : Math.sin((o.t || 0) / 200) * 2;
@@ -90,10 +102,7 @@ function drawCreature(c, x, y, o) {
 
 const PORTRAITS = {};
 const SPRITE = {
-  w: 192, h: 192,
-  draw: 170,
-  foot: 6,
-  pixel: false,
+  w: 192, h: 192, draw: 170, foot: 6, pixel: false,
   anims: {
     idle: { row: 0, n: 4, fps: 6 },  walk: { row: 1, n: 6, fps: 10 },
     jump: { row: 2, n: 2 },          crouch: { row: 3, n: 1 },
@@ -169,7 +178,9 @@ function artUrl(key) {
 const canvas = $('gameCanvas');
 const ctx = canvas.getContext('2d');
 const state = {
-  selectedPokemon: 'volta', nickname: 'PLAYER', roomCode: '', role: null,
+  selectedPokemon: 'volta', selectedStage: 'random', activeStage: 'meadow',
+  crates: [], lastGeyserHit: 0, lastPadAt: 0,
+  nickname: 'PLAYER', roomCode: '', role: null,
   supabase: null, channel: null, userId: makeId(), presenceRecords: [], remote: null,
   self: null, connected: false, phase: 'lobby', startAt: 0, roundEndAt: 0,
   round: 1, selfWins: 0, remoteWins: 0, lastCountShown: 0,
@@ -201,10 +212,22 @@ function showToast(message) {
   state.lastToast = performance.now();
 }
 function addFloatText(x, y, text, color = '#fff', size = 18) {
-  state.floatTexts.push({ x, y, text, color, size, life: 720, maxLife: 720, vy: -0.9 });
+  state.floatTexts.push({ x, y, text, color, size, life: 740, maxLife: 740, vy: -0.95 });
 }
 function currentPokemon() { return POKEMON[state.selectedPokemon] || POKEMON.volta; }
 function remotePokemon() { return POKEMON[state.remote?.pokemonId] || POKEMON.volta; }
+function pickStageId() {
+  if (state.selectedStage !== 'random' && STAGES[state.selectedStage]) return state.selectedStage;
+  return STAGE_KEYS[Math.floor(Math.random() * STAGE_KEYS.length)];
+}
+function initStageEntities(stageId) {
+  state.activeStage = STAGES[stageId] ? stageId : 'meadow';
+  const st = STAGES[state.activeStage];
+  state.crates = (st.crates || []).map((c) => ({ x: c.x, w: c.w, h: c.h, hp: 24, maxHp: 24, respawnAt: 0 }));
+  state.lastGeyserHit = 0;
+  state.lastPadAt = 0;
+  if ($('activeStageName')) $('activeStageName').textContent = st.en;
+}
 
 function renderFighterStats(key) {
   const p = POKEMON[key] || POKEMON.volta;
@@ -228,7 +251,7 @@ $('soundToggle').addEventListener('click', () => {
   if (SFX.enabled) SFX.play('count');
 });
 
-// Character selection
+// 캐릭터 선택
 $('pokemonGrid').addEventListener('click', (event) => {
   const card = event.target.closest('[data-pokemon]');
   if (!card || state.phase !== 'lobby') return;
@@ -241,6 +264,17 @@ $('pokemonGrid').addEventListener('click', (event) => {
   $('selectedPokemonTag').textContent = `${currentPokemon().en} SELECTED`;
   $('heroImg').src = artUrl(state.selectedPokemon);
   renderFighterStats(state.selectedPokemon);
+  SFX.play('count');
+});
+
+// 스테이지 선택
+$('stageGrid').addEventListener('click', (event) => {
+  const btn = event.target.closest('[data-stage]');
+  if (!btn || state.phase !== 'lobby') return;
+  state.selectedStage = btn.dataset.stage;
+  document.querySelectorAll('.stage-btn').forEach((el) => el.classList.toggle('selected', el === btn));
+  const st = STAGES[state.selectedStage];
+  $('stageHint').textContent = st ? `${st.en} · ${st.desc}` : '매 판 랜덤 아레나 · 구조물 기믹 포함';
   SFX.play('count');
 });
 
@@ -268,11 +302,12 @@ $('copyRoom').addEventListener('click', async () => {
 });
 $('leaveRoom').addEventListener('click', () => leaveRoom(false));
 $('rematchButton').addEventListener('click', () => {
-  if (state.cpu) { resetFullMatch(Date.now() + 3000); return; }
+  const stageId = pickStageId();
+  if (state.cpu) { resetFullMatch(Date.now() + 3000, stageId); return; }
   if (!state.channel || !state.remote) return;
   const startAt = Date.now() + 3000;
-  resetFullMatch(startAt);
-  broadcast('rematch', { startAt });
+  resetFullMatch(startAt, stageId);
+  broadcast('rematch', { startAt, stageId });
 });
 
 function randomRoomCode() {
@@ -343,14 +378,15 @@ function bindChannelEvents() {
   ch.on('broadcast', { event: 'start' }, ({ payload }) => {
     if (payload?.startAt) {
       state.round = 1; state.selfWins = 0; state.remoteWins = 0;
+      initStageEntities(payload.stageId || 'meadow');
       beginCountdown(payload.startAt);
     }
   });
   ch.on('broadcast', { event: 'nextRound' }, ({ payload }) => {
-    if (payload?.startAt) resetRound(payload.startAt, payload.round || state.round + 1);
+    if (payload?.startAt) resetRound(payload.startAt, payload.round || state.round + 1, payload.stageId);
   });
   ch.on('broadcast', { event: 'rematch' }, ({ payload }) => {
-    if (payload?.startAt) resetFullMatch(payload.startAt);
+    if (payload?.startAt) resetFullMatch(payload.startAt, payload.stageId);
   });
 }
 
@@ -407,9 +443,11 @@ function refreshPresence() {
     if (state.role === 'P1' && !state.sentStart) {
       state.sentStart = true;
       state.round = 1; state.selfWins = 0; state.remoteWins = 0;
+      const stageId = pickStageId();
+      initStageEntities(stageId);
       const startAt = Date.now() + 3200;
       beginCountdown(startAt);
-      broadcast('start', { startAt });
+      broadcast('start', { startAt, stageId });
     }
   } else {
     state.remote = null;
@@ -454,12 +492,15 @@ function beginCountdown(startAt) {
   $('arenaOverlay').classList.remove('hidden');
   $('roundBadge').textContent = `ROUND ${state.round}`;
   $('roundLabel').textContent = `ROUND ${state.round}`;
-  $('connectionHint').textContent = `ROUND ${state.round} 준비! 대시·콤보·EX 필살기를 활용해봐.`;
+  const st = STAGES[state.activeStage];
+  $('connectionHint').textContent = `STAGE: ${st.en} (${st.desc})`;
 }
 
-function resetRound(startAt, nextRound) {
+function resetRound(startAt, nextRound, stageId) {
   if (!state.self || !state.remote) return;
   state.round = nextRound;
+  if (stageId) initStageEntities(stageId);
+  else initStageEntities(state.activeStage);
   const mine = currentPokemon(), theirs = remotePokemon();
   Object.assign(state.self, {
     hp: mine.hp, maxHp: mine.hp, guardHp: 100,
@@ -480,11 +521,11 @@ function resetRound(startAt, nextRound) {
   broadcastState(true);
 }
 
-function resetFullMatch(startAt) {
+function resetFullMatch(startAt, stageId) {
   state.selfWins = 0; state.remoteWins = 0; state.resultShown = false;
   if (state.self) state.self.ex = 0;
   if (state.remote) state.remote.ex = 0;
-  resetRound(startAt, 1);
+  resetRound(startAt, 1, stageId || pickStageId());
 }
 
 async function broadcast(event, payload) {
@@ -534,7 +575,7 @@ function receiveHit(p) {
   if (!p || p.senderId === state.userId || p.targetId !== state.userId || !state.self) return;
   const s = state.self, now = Date.now();
   if (now < s.invulnerableUntil || state.resultShown || state.roundEnded) return;
-  if (now < s.dashUntil) return; // 대시 초반 무적 회피
+  if (now < s.dashUntil) return;
 
   let dmg = Math.max(1, Number(p.damage) || 1);
   const canGuard = s.guard && (p.fromX - s.x) * s.face >= 0 && !(p.kind === 'air' && s.crouch);
@@ -543,7 +584,6 @@ function receiveHit(p) {
     const guardCost = p.ex ? 45 : (p.kind === 'low' ? 28 : 20);
     s.guardHp = Math.max(0, s.guardHp - guardCost);
     if (s.guardHp <= 0) {
-      // 가드 브레이크!
       s.guard = false; s.act = 'guardBreak'; s.actUntil = now + ACT_MS.guardBreak; s.pend = null;
       dmg = Math.max(1, Math.round(dmg * 0.7));
       s.x = clamp(s.x - s.face * 34, 40, W - 40);
@@ -587,8 +627,13 @@ function receiveHit(p) {
 function updateScoreboard() {
   if (!state.self) return;
   const mine = currentPokemon(), theirs = remotePokemon();
-  $('selfHealth').style.width = `${Math.max(0, state.self.hp / mine.hp * 100)}%`;
-  $('opponentHealth').style.width = `${Math.max(0, (state.remote?.hp ?? theirs.hp) / (state.remote?.maxHp || theirs.hp) * 100)}%`;
+  const selfPct = `${Math.max(0, state.self.hp / mine.hp * 100)}%`;
+  const oppPct = `${Math.max(0, (state.remote?.hp ?? theirs.hp) / (state.remote?.maxHp || theirs.hp) * 100)}%`;
+  $('selfHealth').style.width = selfPct;
+  $('selfHealthTrail').style.width = selfPct;
+  $('opponentHealth').style.width = oppPct;
+  $('opponentHealthTrail').style.width = oppPct;
+
   $('selfEx').style.width = `${Math.min(100, state.self.ex || 0)}%`;
   $('selfEx').classList.toggle('ready', (state.self.ex || 0) >= 100);
   $('specialButton')?.classList.toggle('ex-ready', (state.self.ex || 0) >= 100);
@@ -607,7 +652,7 @@ function updateScoreboard() {
   else $('timer').textContent = String(ROUND_SECONDS);
 }
 
-// Keyboard and touch input (더블탭 대시 포함)
+// Keyboard and touch input
 window.addEventListener('keydown', (e) => {
   const key = e.key.toLowerCase();
   if (['w', 'a', 's', 'd', 'l', 'shift', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) e.preventDefault();
@@ -632,6 +677,11 @@ window.addEventListener('keyup', (e) => { state.keys[e.key.toLowerCase()] = fals
 window.addEventListener('blur', () => { state.keys = {}; state.guardBtn = false; state.move = { x: 0, y: 0 }; resetStick(); });
 $('attackButton').addEventListener('pointerdown', (e) => { e.preventDefault(); attack(false); });
 $('specialButton').addEventListener('pointerdown', (e) => { e.preventDefault(); attack(true); });
+$('mobileDashBtn')?.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  const i = getInput();
+  triggerDash(i.left ? -1 : i.right ? 1 : (state.self?.face || 1));
+});
 const gb = $('dashButton');
 gb.addEventListener('pointerdown', (e) => { e.preventDefault(); state.guardBtn = true; });
 ['pointerup', 'pointerleave', 'pointercancel'].forEach((n) => gb.addEventListener(n, () => { state.guardBtn = false; }));
@@ -685,7 +735,6 @@ function attack(special) {
   const s = state.self, p = currentPokemon(), now = Date.now();
   if (s.guard || s.act === 'hit' || s.act === 'guardBreak') return;
 
-  // 특수기 캔슬 허용: 일반 공격(mid/low/air) 도중 K 입력 시 즉시 특수기 연계!
   const canCancel = special && (s.act === 'mid' || s.act === 'low' || s.act === 'air');
   if (now < s.actUntil && !canCancel) return;
 
@@ -724,10 +773,21 @@ function attack(special) {
 function meleeHit(kind) {
   const s = state.self, r = state.remote, p = currentPokemon();
   if (!r || state.phase !== 'playing') return;
+
+  // 사이버 스테이지 엄폐물 큐브 타격 체크
+  for (const cr of state.crates) {
+    if (cr.hp > 0 && Math.abs(cr.x - (s.x + s.face * 45)) < 55 && Math.abs(GY - s.y) < 80) {
+      cr.hp -= p.damage;
+      addBurst(cr.x, GY - 32, '#7deaff', 10);
+      SFX.play('guard');
+      if (cr.hp <= 0) { cr.respawnAt = Date.now() + 11000; addFloatText(cr.x, GY - 76, 'CRATE BREAK!', '#7deaff', 15); }
+    }
+  }
+
   const dx = (r.x - s.x) * s.face;
   if (dx < -14 || dx > 116 || Math.abs(r.y - s.y) > 85) return;
-  if (kind === 'low' && r.y < GY - 8) return;   // 점프 중이면 하단 회피
-  if (kind === 'mid' && r.crouch) return;        // 앉으면 중단 회피
+  if (kind === 'low' && r.y < GY - 8) return;
+  if (kind === 'mid' && r.crouch) return;
 
   const mult = kind === 'low' ? 0.9 : (kind === 'air' ? 1.15 : 1);
   const dmg = Math.round(p.damage * mult);
@@ -741,15 +801,105 @@ function meleeHit(kind) {
   addBurst(r.x, r.y - (kind === 'low' ? 22 : 64), '#ffffff', 9);
 }
 
-function stepFighters(dt) {
-  const s = state.self, r = state.remote, p = currentPokemon(), k = dt / 16.67, now = Date.now(), i = getInput();
-  if (now >= s.actUntil) s.act = '';
-  const busy = now < s.actUntil;
-  const dashing = now < s.dashUntil;
+// ===== 스테이지 기믹 & 발판 물리 =====
+function getStagePlatforms(now) {
+  const st = STAGES[state.activeStage];
+  const list = [...(st.platforms || [])];
+  if (st.movingPlatform) {
+    const cx = 480 + Math.sin(now / 1400) * 185;
+    list.push({ x: cx - st.movingPlatform.w / 2, y: st.movingPlatform.y, w: st.movingPlatform.w, moving: true });
+  }
+  return list;
+}
+
+function getGeyserPhase(now) {
+  if (state.activeStage !== 'volcano') return 'idle';
+  const cycle = ((now - (state.startAt || 0)) % 8000 + 8000) % 8000;
+  if (cycle > 6500) return 'erupt';
+  if (cycle > 4700) return 'warn';
+  return 'idle';
+}
+
+function applyStagePhysics(fighter, prevY, dropDown, dt, now, isSelf) {
+  const st = STAGES[state.activeStage];
+  const plats = getStagePlatforms(now);
+  let landed = false;
+
+  if (!dropDown && fighter.vy >= 0) {
+    for (const pl of plats) {
+      if (fighter.x >= pl.x - 14 && fighter.x <= pl.x + pl.w + 14 && prevY <= pl.y + 8 && fighter.y >= pl.y) {
+        fighter.y = pl.y;
+        fighter.vy = 0;
+        fighter.onGround = true;
+        landed = true;
+        if (pl.moving) fighter.x = clamp(fighter.x + Math.cos(now / 1400) * (185 / 1400) * dt, 40, W - 40);
+        break;
+      }
+    }
+  }
+  if (!landed && fighter.y >= GY) {
+    fighter.y = GY;
+    fighter.vy = 0;
+    fighter.onGround = true;
+    landed = true;
+  }
+  if (!landed && fighter.onGround) {
+    // 발판 끝에서 걸어 내려왔을 때 떨어지게 처리
+    const onPlat = plats.some((pl) => fighter.x >= pl.x - 14 && fighter.x <= pl.x + pl.w + 14 && Math.abs(fighter.y - pl.y) < 4);
+    if (!onPlat && fighter.y < GY) fighter.onGround = false;
+  }
+
+  // 하늘신전 점프대
+  if (st.pads && fighter.y >= GY - 10 && fighter.vy >= 0) {
+    for (const pad of st.pads) {
+      if (Math.abs(fighter.x - pad.x) < pad.w / 2) {
+        fighter.vy = -17.5;
+        fighter.onGround = false;
+        if (isSelf && now - state.lastPadAt > 400) {
+          state.lastPadAt = now;
+          SFX.play('pad');
+          addBurst(pad.x, GY - 10, '#7deaff', 10);
+        }
+      }
+    }
+  }
+
+  // 사이버 EX 충전 패드
+  if (st.exPad && fighter.y >= GY - 8 && Math.abs(fighter.x - st.exPad.x) < st.exPad.w / 2) {
+    fighter.ex = Math.min(100, (fighter.ex || 0) + (dt / 1000) * 9);
+  }
+
+  // 화산 용암 간헐천
+  if (isSelf && st.geyser && getGeyserPhase(now) === 'erupt' && Math.abs(fighter.x - st.geyser.x) < st.geyser.w / 2 && fighter.y > GY - 150) {
+    if (Date.now() - state.lastGeyserHit > 1100) {
+      state.lastGeyserHit = Date.now();
+      fighter.vy = -16.5;
+      fighter.onGround = false;
+      fighter.hp = Math.max(1, fighter.hp - 4);
+      addBurst(fighter.x, GY - 20, '#ff6b35', 14);
+      addFloatText(fighter.x, fighter.y - 105, 'MAGMA -4', '#ff7b47', 16);
+      SFX.play('hit');
+      state.shake = 6;
+    }
+  }
+}
+
+function stepFighters(dt, now) {
+  const s = state.self, r = state.remote, p = currentPokemon(), k = dt / 16.67, tNow = Date.now(), i = getInput();
+  if (tNow >= s.actUntil) s.act = '';
+  const busy = tNow < s.actUntil;
+  const dashing = tNow < s.dashUntil;
 
   s.guard = !!i.guard && s.onGround && !busy && !dashing && s.guardHp > 0;
   if (!s.guard && s.act !== 'guardBreak') s.guardHp = Math.min(100, s.guardHp + 0.14 * k);
   s.crouch = s.onGround && !!i.down && !busy && !dashing;
+
+  // 플랫폼 위에서 S를 누르면 아래로 하강
+  if (s.crouch && s.y < GY - 5) {
+    s.onGround = false;
+    s.crouch = false;
+    s.y += 10;
+  }
 
   if (dashing) {
     s.x = clamp(s.x + s.dashDir * p.speed * 2.35 * k, 40, W - 40);
@@ -758,17 +908,16 @@ function stepFighters(dt) {
     s.x = clamp(s.x + (i.right - i.left) * p.speed * k, 40, W - 40);
     if (s.onGround && i.up) { s.vy = -14.2; s.onGround = false; SFX.play('jump'); }
   } else if (busy && !s.onGround) {
-    // 공중 공격 중 관성 이동 소폭 허용
     s.x = clamp(s.x + (i.right - i.left) * p.speed * 0.7 * k, 40, W - 40);
   }
 
   s.moving = !busy && !dashing && !s.guard && !s.crouch && i.right !== i.left;
-  if (!s.onGround) {
-    s.vy += .75 * k; s.y += s.vy * k;
-    if (s.y >= GY) { s.y = GY; s.vy = 0; s.onGround = true; }
-  }
+  const prevY = s.y;
+  if (!s.onGround) { s.vy += .75 * k; s.y += s.vy * k; }
+  applyStagePhysics(s, prevY, !!i.down, dt, now, true);
+
   if (!busy && !dashing) s.face = r.x >= s.x ? 1 : -1;
-  if (s.pend && now >= s.pend.at) { meleeHit(s.pend.kind); s.pend = null; }
+  if (s.pend && tNow >= s.pend.at) { meleeHit(s.pend.kind); s.pend = null; }
 
   r.x += (r.tx - r.x) * .35; r.y += (r.ty - r.y) * .35; r.face = r.dirX > 0 ? 1 : -1;
   const gap = Math.abs(r.x - s.x);
@@ -786,6 +935,14 @@ function gameLoop(now) {
 }
 
 function updateGame(dt, now) {
+  // 사이버 큐브 재생성 체크
+  for (const cr of state.crates) {
+    if (cr.hp <= 0 && cr.respawnAt && Date.now() >= cr.respawnAt) {
+      cr.hp = cr.maxHp; cr.respawnAt = 0;
+      addBurst(cr.x, GY - 32, '#7deaff', 10);
+    }
+  }
+
   if (state.phase === 'countdown') {
     const left = state.startAt - Date.now();
     if (left <= 0) {
@@ -796,18 +953,19 @@ function updateGame(dt, now) {
     } else {
       const count = Math.ceil(left / 1000);
       if (count !== state.lastCountShown && count > 0) { state.lastCountShown = count; SFX.play('count'); }
+      const st = STAGES[state.activeStage];
       const eyebrow = document.querySelector('.overlay-card .eyebrow');
-      if (eyebrow) eyebrow.textContent = `ROUND ${state.round} · GET READY`;
+      if (eyebrow) eyebrow.textContent = `ROUND ${state.round} · ${st.en}`;
       $('overlayTitle').textContent = count > 0 ? String(count) : 'FIGHT!';
-      $('overlayText').textContent = '더블탭/Shift 대시 · 공격 중 K 캔슬 · EX 필살기!';
+      $('overlayText').textContent = st.desc;
       $('overlayTitle').style.fontFamily = 'var(--display)';
       $('overlayTitle').style.color = '#e8576b';
       $('overlayTitle').style.fontSize = 'clamp(34px, 7vw, 54px)';
     }
   }
   if (state.phase === 'playing' && state.self && state.remote) {
-    if (state.cpu) updateCpu(dt);
-    stepFighters(dt);
+    if (state.cpu) updateCpu(dt, now);
+    stepFighters(dt, now);
     updateBullets(dt);
     updateRemoteBullets(dt);
     updateParticles(dt);
@@ -855,7 +1013,7 @@ function finishRound(result, text) {
         const startAt = Date.now() + 2600;
         const nextR = state.round + 1;
         resetRound(startAt, nextR);
-        broadcast('nextRound', { startAt, round: nextR });
+        broadcast('nextRound', { startAt, round: nextR, stageId: state.activeStage });
       }
     }, 1600);
   }
@@ -866,6 +1024,16 @@ function updateBullets(dt) {
   state.bullets = state.bullets.filter((b) => {
     b.x += b.vx * k; b.life -= dt;
     if (b.x < -30 || b.x > W + 30 || b.life <= 0) return false;
+    // 엄폐물 큐브 충돌
+    for (const cr of state.crates) {
+      if (cr.hp > 0 && Math.abs(b.x - cr.x) < cr.w / 2 + b.radius && b.y > GY - cr.h - b.radius) {
+        cr.hp -= b.damage;
+        addBurst(b.x, b.y, '#7deaff', 10);
+        SFX.play('guard');
+        if (cr.hp <= 0) { cr.respawnAt = Date.now() + 11000; addFloatText(cr.x, GY - 76, 'CRATE BREAK!', '#7deaff', 15); }
+        return false;
+      }
+    }
     if (r && Math.abs(b.x - r.x) < b.radius + 28 && b.y > r.y - (r.crouch ? 64 : 112) - b.radius && b.y < r.y + b.radius) {
       if (s && !b.ex) s.ex = Math.min(100, (s.ex || 0) + 15);
       broadcast('hit', { targetId: r.id, damage: b.damage, moveName: b.moveName, fromX: b.x - Math.sign(b.vx) * 12, ex: b.ex, kind: 'special' });
@@ -877,7 +1045,18 @@ function updateBullets(dt) {
 }
 function updateRemoteBullets(dt) {
   const k = dt / 16.67;
-  state.remoteBullets = state.remoteBullets.filter((b) => { b.x += b.vx * k; b.life -= dt; return b.life > 0 && b.x > -40 && b.x < W + 40; });
+  state.remoteBullets = state.remoteBullets.filter((b) => {
+    b.x += b.vx * k; b.life -= dt;
+    for (const cr of state.crates) {
+      if (cr.hp > 0 && Math.abs(b.x - cr.x) < cr.w / 2 + b.radius && b.y > GY - cr.h - b.radius) {
+        cr.hp -= (b.damage || 10);
+        addBurst(b.x, b.y, '#7deaff', 10);
+        if (cr.hp <= 0) cr.respawnAt = Date.now() + 11000;
+        return false;
+      }
+    }
+    return b.life > 0 && b.x > -40 && b.x < W + 40;
+  });
 }
 function addBurst(x, y, color, count) {
   for (let i = 0; i < count; i++) {
@@ -899,30 +1078,90 @@ lowCv.width = W / PIXEL_SCALE; lowCv.height = H / PIXEL_SCALE;
 const lowCtx = lowCv.getContext('2d');
 
 function drawStage(c, now) {
-  const sky = c.createLinearGradient(0, 0, 0, GY);
-  sky.addColorStop(0, '#6ec3ff'); sky.addColorStop(1, '#e3f6ff');
-  c.fillStyle = sky; c.fillRect(0, 0, W, H);
-  c.fillStyle = '#fff3a8'; c.fillRect(800, 50, 72, 72); c.fillStyle = '#ffe36b'; c.fillRect(812, 62, 48, 48);
-  c.fillStyle = '#ffffff';
-  for (let i = 0; i < 4; i++) {
-    const x = ((now / 70 + i * 250) % (W + 260)) - 130, y = 50 + (i % 2) * 56 + i * 12;
-    c.fillRect(x, y, 132, 24); c.fillRect(x + 24, y - 20, 72, 24); c.fillRect(x + 56, y + 24, 60, 12);
+  const id = state.activeStage, st = STAGES[id] || STAGES.meadow;
+
+  if (id === 'volcano') {
+    const sky = c.createLinearGradient(0, 0, 0, GY);
+    sky.addColorStop(0, '#3a1426'); sky.addColorStop(1, '#c94b34');
+    c.fillStyle = sky; c.fillRect(0, 0, W, H);
+    c.fillStyle = '#ff9d52'; c.fillRect(760, 60, 84, 84);
+    c.fillStyle = '#5b222a';
+    c.beginPath(); c.moveTo(80, GY); c.lineTo(250, 210); c.lineTo(420, GY); c.fill();
+    c.beginPath(); c.moveTo(520, GY); c.lineTo(720, 175); c.lineTo(920, GY); c.fill();
+    c.fillStyle = '#ff6b35'; c.fillRect(235, 210, 30, 20); c.fillRect(705, 175, 30, 24);
+    c.fillStyle = '#33252a'; c.fillRect(0, GY, W, H - GY);
+    c.fillStyle = '#ff6b35'; c.fillRect(0, GY, W, 8);
+    // 용암 간헐천
+    const gp = getGeyserPhase(now), gx = st.geyser.x, gw = st.geyser.w;
+    c.fillStyle = gp === 'warn' && Math.floor(now / 120) % 2 === 0 ? '#ffe066' : '#ff4d2e';
+    c.fillRect(gx - gw / 2, GY - 6, gw, 12);
+    if (gp === 'erupt') {
+      c.fillStyle = 'rgba(255,110,40,.85)'; c.fillRect(gx - gw / 2 + 6, GY - 170, gw - 12, 170);
+      c.fillStyle = '#ffe066'; c.fillRect(gx - 10, GY - 160, 20, 160);
+    }
+  } else if (id === 'sky') {
+    const sky = c.createLinearGradient(0, 0, 0, GY);
+    sky.addColorStop(0, '#7294ff'); sky.addColorStop(1, '#ffe4c4');
+    c.fillStyle = sky; c.fillRect(0, 0, W, H);
+    c.fillStyle = 'rgba(255,255,255,.75)';
+    for (let i = 0; i < 5; i++) c.fillRect(((now / 55 + i * 210) % (W + 240)) - 120, 70 + (i % 3) * 52, 140, 24);
+    c.fillStyle = '#d9cbb3'; c.fillRect(0, GY, W, H - GY);
+    c.fillStyle = '#b8a384'; c.fillRect(0, GY, W, 14);
+    for (const pad of st.pads) {
+      c.fillStyle = '#4ecdc4'; c.fillRect(pad.x - pad.w / 2, GY - 8, pad.w, 10);
+      c.fillStyle = '#ffffff'; c.fillRect(pad.x - 10, GY - 22 - ((now / 120) % 10), 20, 6);
+    }
+  } else if (id === 'cyber') {
+    const sky = c.createLinearGradient(0, 0, 0, GY);
+    sky.addColorStop(0, '#0f1029'); sky.addColorStop(1, '#261c4e');
+    c.fillStyle = sky; c.fillRect(0, 0, W, H);
+    c.fillStyle = '#18183d';
+    for (let i = 0; i < 8; i++) c.fillRect(i * 125 + 10, 170 + (i % 3) * 45, 95, GY - 170);
+    c.fillStyle = '#2d245e'; c.fillRect(0, GY, W, H - GY);
+    c.fillStyle = '#48e5ff'; c.fillRect(0, GY, W, 6);
+    // 중앙 EX 충전 패드
+    c.fillStyle = 'rgba(255,216,77,.28)'; c.fillRect(st.exPad.x - st.exPad.w / 2, GY - 8, st.exPad.w, 8);
+    c.fillStyle = '#ffd84d'; c.fillRect(st.exPad.x - st.exPad.w / 2, GY - 4, st.exPad.w, 4);
+    // 엄폐물 큐브
+    for (const cr of state.crates) {
+      if (cr.hp <= 0) continue;
+      c.fillStyle = '#276a8c'; c.fillRect(cr.x - cr.w / 2, GY - cr.h, cr.w, cr.h);
+      c.strokeStyle = '#7deaff'; c.lineWidth = 3; c.strokeRect(cr.x - cr.w / 2, GY - cr.h, cr.w, cr.h);
+    }
+  } else {
+    const sky = c.createLinearGradient(0, 0, 0, GY);
+    sky.addColorStop(0, '#6ec3ff'); sky.addColorStop(1, '#e3f6ff');
+    c.fillStyle = sky; c.fillRect(0, 0, W, H);
+    c.fillStyle = '#fff3a8'; c.fillRect(800, 50, 72, 72); c.fillStyle = '#ffe36b'; c.fillRect(812, 62, 48, 48);
+    c.fillStyle = '#ffffff';
+    for (let i = 0; i < 4; i++) {
+      const x = ((now / 70 + i * 250) % (W + 260)) - 130, y = 50 + (i % 2) * 56 + i * 12;
+      c.fillRect(x, y, 132, 24); c.fillRect(x + 24, y - 20, 72, 24); c.fillRect(x + 56, y + 24, 60, 12);
+    }
+    c.fillStyle = '#9bdc7a';
+    for (let x = 0; x < W; x += 24) c.fillRect(x, GY - 150 - Math.round(Math.sin(x / 120) * 5) * 8, 24, 200);
+    c.fillStyle = '#6cc56a';
+    for (let x = 0; x < W; x += 24) c.fillRect(x, GY - 80 - Math.round(Math.sin(x / 70 + 2) * 3) * 8, 24, 120);
+    for (const tx of [70, 260, 690, 880]) {
+      c.fillStyle = '#8a5a2b'; c.fillRect(tx, GY - 72, 16, 72);
+      c.fillStyle = '#2f8f4a'; c.fillRect(tx - 32, GY - 128, 80, 48); c.fillRect(tx - 16, GY - 160, 48, 40);
+      c.fillStyle = '#49b062'; c.fillRect(tx - 24, GY - 120, 24, 16);
+    }
+    c.fillStyle = '#7bd34f'; c.fillRect(0, GY, W, 24);
+    c.fillStyle = '#5fb83e'; for (let x = 0; x < W; x += 24) c.fillRect(x + (x / 24 % 2) * 8, GY + 12, 8, 8);
+    c.fillStyle = '#b97b44'; c.fillRect(0, GY + 24, W, H - GY - 24);
+    c.fillStyle = '#a06635';
+    for (let y = GY + 36; y < H; y += 24) for (let x = (y / 24 % 2) * 24; x < W; x += 48) c.fillRect(x, y, 24, 12);
+    for (const fx of [150, 420, 560, 790]) { c.fillStyle = '#ff7a8a'; c.fillRect(fx, GY - 8, 8, 8); c.fillStyle = '#fff3a8'; c.fillRect(fx + 2, GY - 6, 4, 4); }
   }
-  c.fillStyle = '#9bdc7a';
-  for (let x = 0; x < W; x += 24) c.fillRect(x, GY - 150 - Math.round(Math.sin(x / 120) * 5) * 8, 24, 200);
-  c.fillStyle = '#6cc56a';
-  for (let x = 0; x < W; x += 24) c.fillRect(x, GY - 80 - Math.round(Math.sin(x / 70 + 2) * 3) * 8, 24, 120);
-  for (const tx of [70, 260, 690, 880]) {
-    c.fillStyle = '#8a5a2b'; c.fillRect(tx, GY - 72, 16, 72);
-    c.fillStyle = '#2f8f4a'; c.fillRect(tx - 32, GY - 128, 80, 48); c.fillRect(tx - 16, GY - 160, 48, 40);
-    c.fillStyle = '#49b062'; c.fillRect(tx - 24, GY - 120, 24, 16);
+
+  // 공용 발판 그리기
+  for (const pl of getStagePlatforms(now)) {
+    c.fillStyle = id === 'volcano' ? '#4f3a3e' : (id === 'sky' ? '#f3e3c3' : '#9c6635');
+    c.fillRect(pl.x, pl.y, pl.w, 16);
+    c.fillStyle = id === 'volcano' ? '#ff7b47' : (id === 'sky' ? '#ffffff' : '#65c45e');
+    c.fillRect(pl.x, pl.y, pl.w, 6);
   }
-  c.fillStyle = '#7bd34f'; c.fillRect(0, GY, W, 24);
-  c.fillStyle = '#5fb83e'; for (let x = 0; x < W; x += 24) c.fillRect(x + (x / 24 % 2) * 8, GY + 12, 8, 8);
-  c.fillStyle = '#b97b44'; c.fillRect(0, GY + 24, W, H - GY - 24);
-  c.fillStyle = '#a06635';
-  for (let y = GY + 36; y < H; y += 24) for (let x = (y / 24 % 2) * 24; x < W; x += 48) c.fillRect(x, y, 24, 12);
-  for (const fx of [150, 420, 560, 790]) { c.fillStyle = '#ff7a8a'; c.fillRect(fx, GY - 8, 8, 8); c.fillStyle = '#fff3a8'; c.fillRect(fx + 2, GY - 6, 4, 4); }
 }
 
 function drawBullet(c, b, now) {
@@ -965,7 +1204,8 @@ function drawArena(now) {
     if (r.act !== r._act) { r._act = r.act; r.actAt = now; }
     drawFighter(c, r.x, r.y, {
       key: r.pokemonId, face: r.face, crouch: r.crouch, guard: r.guard, guardHp: r.guardHp ?? 100, act: r.act, t: now,
-      air: r.y < GY - 6, vy: r.y - (r._py ?? r.y), moving: Math.abs(r.tx - r.x) > 1.5 || !!r.cpuMoving || !!r.moving,
+      air: r.y < GY - 6 && !getStagePlatforms(now).some((pl) => Math.abs(r.y - pl.y) < 4),
+      vy: r.y - (r._py ?? r.y), moving: Math.abs(r.tx - r.x) > 1.5 || !!r.cpuMoving || !!r.moving,
       prog: Math.min(.999, (now - (r.actAt || 0)) / (ACT_MS[r.act] || 300))
     });
     r._py = r.y;
@@ -983,17 +1223,24 @@ function drawArena(now) {
   c.globalAlpha = 1;
   if (P > 1) { ctx.imageSmoothingEnabled = false; ctx.drawImage(lowCv, 0, 0, W, H); }
 
-  // 플로팅 콤보/데미지 텍스트는 고해상도 메인 캔버스에 선명하게 렌더링
+  // 아케이드 인게임 HUD 오버레이 (콤보 배너 + 스테이지 경고 + 플로팅 텍스트)
+  if (state.activeStage === 'volcano' && getGeyserPhase(now) === 'warn') {
+    ctx.save(); ctx.font = '900 16px Galmuri11, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffe066'; ctx.strokeStyle = '#3b1414'; ctx.lineWidth = 4;
+    ctx.strokeText('▲ MAGMA WARNING ▲', 480, GY - 28); ctx.fillText('▲ MAGMA WARNING ▲', 480, GY - 28);
+    ctx.restore();
+  }
+  if (s && s.combo >= 2 && t < s.comboUntil) {
+    ctx.save(); ctx.font = '900 26px Orbitron, Galmuri11, sans-serif'; ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffd84d'; ctx.strokeStyle = '#1d140c'; ctx.lineWidth = 5;
+    const msg = `${s.combo} HITS!`; ctx.strokeText(msg, 28, 52); ctx.fillText(msg, 28, 52);
+    ctx.restore();
+  }
   for (const f of state.floatTexts) {
-    ctx.save();
-    ctx.globalAlpha = Math.min(1, f.life / 240);
-    ctx.font = `900 ${f.size}px Galmuri11, Orbitron, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = '#1d140c';
-    ctx.strokeText(f.text, f.x, f.y);
-    ctx.fillStyle = f.color;
-    ctx.fillText(f.text, f.x, f.y);
+    ctx.save(); ctx.globalAlpha = Math.min(1, f.life / 240);
+    ctx.font = `900 ${f.size}px Galmuri11, Orbitron, sans-serif`; ctx.textAlign = 'center';
+    ctx.lineWidth = 4; ctx.strokeStyle = '#1d140c'; ctx.strokeText(f.text, f.x, f.y);
+    ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y);
     ctx.restore();
   }
 }
@@ -1060,6 +1307,7 @@ function startCpuMatch(level) {
   state.cpu = true; state.level = level; state.roomCode = 'CPU'; state.role = 'P1'; state.sentStart = true;
   state.round = 1; state.selfWins = 0; state.remoteWins = 0; state.resultShown = false;
   state.nickname = ($('nickname').value.trim() || 'PLAYER').slice(0, 12);
+  initStageEntities(pickStageId());
   state.self = createSelf();
   state.remote = createCpu();
   state.bullets = []; state.remoteBullets = []; state.particles = []; state.afterimages = []; state.floatTexts = [];
@@ -1069,7 +1317,6 @@ function startCpuMatch(level) {
   $('opponentName').textContent = `CPU · ${L.label}`;
   $('opponentPokemonName').textContent = `${remotePokemon().en} · CPU`;
   $('opponentPokemonImage').src = artUrl(state.remote.pokemonId);
-  $('connectionHint').textContent = `CPU(${L.label})와 3판 2선승 연습 대전 중이야.`;
   setConnection('CPU MODE', true);
   enterGameScreen();
   updateScoreboard();
@@ -1138,7 +1385,7 @@ function cpuThink(c, s, L, p, now) {
     w.move = 1;
     if (dist > 260 && (c.ex >= 100 || (now - c.lastSpecial > 3200 / Math.max(.6, L.proj) && Math.random() < L.sp))) w.attack = 'special';
     else if (dist > 220 && now - c.lastDash > 1100 && Math.random() < 0.25 * L.atk) w.dash = c.face;
-    else if (Math.random() < .1 * L.atk) w.jump = true;
+    else if (Math.random() < .12 * L.atk) w.jump = true;
   } else if (dist < 105 && Math.random() < L.atk) {
     w.attack = !c.onGround ? 'air' : (s.crouch ? 'low' : 'mid');
   } else if (dist < 75) {
@@ -1146,7 +1393,7 @@ function cpuThink(c, s, L, p, now) {
   } else w.move = 1;
   c.want = w;
 }
-function updateCpu(dt) {
+function updateCpu(dt, animNow) {
   const c = state.remote, s = state.self, L = CPU_LEVELS[state.level] || CPU_LEVELS.normal, p = POKEMON[c.pokemonId];
   const now = Date.now(), k = dt / 16.67;
   c.face = s.x >= c.x ? 1 : -1; c.dirX = c.face;
@@ -1192,7 +1439,10 @@ function updateCpu(dt) {
       w.attack = null;
     }
   }
-  if (!c.onGround) { c.vy += .75 * k; c.y += c.vy * k; if (c.y >= GY) { c.y = GY; c.vy = 0; c.onGround = true; } }
+  const prevY = c.y;
+  if (!c.onGround) { c.vy += .75 * k; c.y += c.vy * k; }
+  applyStagePhysics(c, prevY, false, dt, animNow, false);
+
   if (c.pend && now >= c.pend.at) { cpuMelee(c.pend.kind); c.pend = null; }
   for (const b of state.remoteBullets) {
     if (b.hit || b.life <= 0) continue;
@@ -1209,6 +1459,8 @@ function updateCpu(dt) {
 // 로비 초기화
 $('pokemonGrid').innerHTML = Object.entries(POKEMON).map(([key, p], i) =>
   `<button class="pokemon-card${i === 0 ? ' selected' : ''}" type="button" data-pokemon="${key}" aria-pressed="${i === 0}"><img src="${artUrl(key)}" alt="${p.name}"><span class="pokemon-name">${p.name}</span><span class="pokemon-type ${p.type.toLowerCase()}">${p.type}</span></button>`).join('');
+$('stageGrid').innerHTML = `<button class="stage-btn selected" type="button" data-stage="random">랜덤</button>` +
+  Object.values(STAGES).map((st) => `<button class="stage-btn" type="button" data-stage="${st.id}">${st.label}</button>`).join('');
 $('selectedPokemonTag').textContent = `${currentPokemon().en} SELECTED`;
 $('heroImg').src = artUrl('volta');
 renderFighterStats('volta');

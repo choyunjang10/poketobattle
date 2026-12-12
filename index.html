@@ -30,9 +30,9 @@
 
     <section class="hero" id="top">
       <div class="hero-copy">
-        <p class="eyebrow">MONSTER FIGHT · ONLINE 1 VS 1</p>
-        <h1>파트너를 선택하고,<br><span>친구와 승부하라.</span></h1>
-        <p class="hero-desc">3판 2선승 격투 아레나! 대시, 가드 브레이크, 콤보 캔슬과<br>EX 필살기로 상대의 HP를 먼저 깎아 승리하세요.</p>
+        <p class="eyebrow">ARCADE FIGHTER · ONLINE 1 VS 1</p>
+        <h1>파트너를 선택하고,<br><span>아레나를 제패하라.</span></h1>
+        <p class="hero-desc">3판 2선승 아케이드 격투! 4종의 랜덤 스테이지 구조물과<br>대시·가드 브레이크·콤보 캔슬·EX 필살기로 승부를 가려보세요.</p>
       </div>
       <div class="hero-pokemon" aria-hidden="true">
         <div class="hero-glow"></div>
@@ -43,16 +43,21 @@
 
     <section class="lobby-grid" id="lobbyPanel">
       <article class="panel join-panel">
-        <div class="panel-head"><div><p class="eyebrow">PLAYER SETUP</p><h2>대전 준비</h2></div><span class="step-tag">01 / LOBBY</span></div>
+        <div class="panel-head"><div><p class="eyebrow">FIGHTER &amp; STAGE</p><h2>대전 준비</h2></div><span class="step-tag">01 / LOBBY</span></div>
         <label class="field-label" for="nickname">트레이너 이름</label>
         <input id="nickname" class="field" type="text" maxlength="12" placeholder="트레이너 이름" autocomplete="nickname" value="PLAYER">
 
         <div class="pokemon-select-head">
-          <div><label class="field-label">파이터</label><p class="select-help">마음에 드는 파이터를 선택해.</p></div>
+          <div><label class="field-label">파이터</label><p class="select-help">개성 있는 7명의 파이터 중 선택하세요.</p></div>
           <span class="selected-tag" id="selectedPokemonTag">VOLTI SELECTED</span>
         </div>
         <div class="pokemon-grid" id="pokemonGrid" aria-label="포켓몬 선택"></div>
         <div class="fighter-stats" id="fighterStats" aria-live="polite"></div>
+
+        <div class="stage-select-box">
+          <div class="field-row-label"><label class="field-label">스테이지</label><span class="hint" id="stageHint">매 판 랜덤 아레나 · 구조물 기믹 포함</span></div>
+          <div class="stage-pills" id="stageGrid" role="group" aria-label="스테이지 선택"></div>
+        </div>
 
         <div class="field-row-label"><label class="field-label" for="roomCode">방 코드</label><span class="hint">4~8자리 영문·숫자</span></div>
         <input id="roomCode" class="field room-field" type="text" maxlength="8" placeholder="예: PIKA25" autocomplete="off" spellcheck="false">
@@ -65,64 +70,90 @@
       </article>
 
       <article class="panel how-panel">
-        <p class="eyebrow">HOW TO PLAY</p><h2>3판 2선승 몬스터 격투</h2>
-        <div class="guide-step"><span>01</span><div><b>파이터 선택 &amp; 3판 2선승</b><p>7명 중 파이터를 골라 먼저 2라운드를 따내면 승리!</p></div></div>
-        <div class="guide-step"><span>02</span><div><b>대시 · 가드 브레이크</b><p>방향키 두 번(또는 Shift)으로 빠르게 대시! 가드를 계속 막으면 브레이크돼.</p></div></div>
-        <div class="guide-step"><span>03</span><div><b>콤보 캔슬 &amp; EX 필살기</b><p>일반 공격(J) 중 특수기(K)로 즉시 연계! EX 게이지가 100%면 강화 필살기 발동!</p></div></div>
-        <div class="mini-note"><span class="mini-note-icon">✦</span><span>하단 공격(S+J)은 점프로, 중단 공격(J)은 앉기로 피할 수 있어. 점프 공격은 앉아있는 상대에게 효과적이야.</span></div>
+        <p class="eyebrow">ARCADE GUIDE</p><h2>격투 시스템 &amp; 스테이지 기믹</h2>
+        <div class="guide-step"><span>01</span><div><b>3판 2선승 &amp; 아케이드 콤보</b><p>일반 공격(J) 중 특수기(K)를 누르면 즉시 캔슬 연계! 공중(W+J)·하단(S+J) 공격을 섞어보세요.</p></div></div>
+        <div class="guide-step"><span>02</span><div><b>대시 · 가드 브레이크 · EX</b><p>방향키 두 번(또는 Shift)으로 무적 회피 대시! EX 게이지 100%일 때 K로 초필살기를 발동합니다.</p></div></div>
+        <div class="guide-step"><span>03</span><div><b>4종 랜덤 맵 &amp; 구조물 기믹</b><p>발판 위에서 투사체를 피하거나 점프대·용암 열기·EX 충전 패드·엄폐물 큐브를 활용하세요.</p></div></div>
+        <div class="mini-note"><span class="mini-note-icon">✦</span><span>플랫폼 위에 올라탄 상태에서 <b>S(아래)</b>를 누르면 아래로 내려올 수 있어요!</span></div>
         <div class="type-legend"><span class="electric">● 전기</span><span class="fire">● 불꽃</span><span class="water">● 물</span><span class="grass">● 풀</span><span class="normal">● 노말</span><span class="ghost">● 고스트</span><span class="steel">● 강철</span></div>
       </article>
     </section>
 
     <section class="game-section hidden" id="gamePanel">
       <div class="game-topline">
-        <div class="room-meta"><span class="live-pill"><i></i> LIVE MATCH</span><span>ROOM <b id="activeRoom">------</b></span><span class="round-pill" id="roundBadge">ROUND 1</span><button class="copy-btn" id="copyRoom" type="button" aria-label="방 코드 복사">COPY</button></div>
+        <div class="room-meta">
+          <span class="live-pill"><i></i> LIVE</span>
+          <span>ROOM <b id="activeRoom">------</b></span>
+          <span class="round-pill" id="roundBadge">ROUND 1</span>
+          <span class="stage-pill" id="activeStageName">GREEN MEADOW</span>
+          <button class="copy-btn" id="copyRoom" type="button" aria-label="방 코드 복사">COPY</button>
+        </div>
         <button id="leaveRoom" class="leave-btn" type="button">나가기 ↗</button>
       </div>
-      <div class="scoreboard">
+
+      <div class="scoreboard arcade-hud">
         <div class="fighter fighter-left">
           <div class="fighter-avatar avatar-blue"><img id="selfPokemonImage" alt="내 포켓몬"></div>
           <div class="fighter-info">
             <div class="fighter-title-row"><b id="selfName">PLAYER</b><span class="round-pips" id="selfRounds"><i></i><i></i></span></div>
             <small id="selfPokemonName">VOLTI · PLAYER 1</small>
-            <div class="health-track"><span id="selfHealth" class="health-fill blue-fill"></span></div>
+            <div class="health-track"><span id="selfHealthTrail" class="health-trail"></span><span id="selfHealth" class="health-fill blue-fill"></span></div>
             <div class="sub-bars">
-              <div class="ex-track" title="EX 게이지"><span id="selfEx" class="ex-fill"></span></div>
-              <div class="guard-track" title="가드 내구도"><span id="selfGuard" class="guard-fill"></span></div>
+              <div class="ex-wrap"><span class="bar-tag">EX</span><div class="ex-track" title="EX 게이지 (100% 시 K 강화 필살기)"><span id="selfEx" class="ex-fill"></span></div></div>
+              <div class="guard-wrap"><span class="bar-tag">GRD</span><div class="guard-track" title="가드 내구도"><span id="selfGuard" class="guard-fill"></span></div></div>
             </div>
           </div>
         </div>
-        <div class="match-clock"><small id="roundLabel">ROUND 1</small><strong id="timer">90</strong><span>VS</span></div>
+
+        <div class="match-clock"><small id="roundLabel">ROUND 1</small><strong id="timer">90</strong><span>BO3</span></div>
+
         <div class="fighter fighter-right">
           <div class="fighter-info align-right">
             <div class="fighter-title-row align-right"><span class="round-pips" id="opponentRounds"><i></i><i></i></span><b id="opponentName">WAITING...</b></div>
             <small id="opponentPokemonName">OPPONENT</small>
-            <div class="health-track"><span id="opponentHealth" class="health-fill pink-fill"></span></div>
+            <div class="health-track"><span id="opponentHealthTrail" class="health-trail"></span><span id="opponentHealth" class="health-fill pink-fill"></span></div>
             <div class="sub-bars align-right">
-              <div class="ex-track" title="상대 EX 게이지"><span id="opponentEx" class="ex-fill"></span></div>
-              <div class="guard-track" title="상대 가드 내구도"><span id="opponentGuard" class="guard-fill"></span></div>
+              <div class="ex-wrap"><span class="bar-tag">EX</span><div class="ex-track" title="상대 EX 게이지"><span id="opponentEx" class="ex-fill"></span></div></div>
+              <div class="guard-wrap"><span class="bar-tag">GRD</span><div class="guard-track" title="상대 가드 내구도"><span id="opponentGuard" class="guard-fill"></span></div></div>
             </div>
           </div>
           <div class="fighter-avatar avatar-pink"><img id="opponentPokemonImage" alt="상대 포켓몬"></div>
         </div>
       </div>
+
       <div class="arena-frame">
         <canvas id="gameCanvas" width="960" height="540" aria-label="포켓몬 실시간 대전 경기장"></canvas>
         <div class="arena-overlay" id="arenaOverlay"><div class="overlay-card"><p class="eyebrow">WAITING FOR TRAINER</p><h2 id="overlayTitle">상대 트레이너를 기다리는 중</h2><p id="overlayText">친구가 같은 방 코드로 입장하면 대전이 시작돼.</p><div class="waiting-pulse"><i></i><i></i><i></i></div></div></div>
         <div class="game-toast" id="gameToast"></div>
       </div>
+
       <div class="game-bottomline">
-        <div class="control-hint desktop-hint"><span><kbd>A</kbd><kbd>D</kbd> 이동 (두번/Shift 대시)</span><span><kbd>W</kbd> 점프</span><span><kbd>S</kbd> 앉기</span><span><kbd>J</kbd> 공격</span><span><kbd>K</kbd> 특수기·EX</span><span><kbd>L</kbd> 가드</span></div>
+        <div class="control-hint desktop-hint">
+          <span><kbd>A</kbd><kbd>D</kbd> 이동</span>
+          <span><kbd>Shift</kbd> / 두번 대시</span>
+          <span><kbd>W</kbd> 점프</span>
+          <span><kbd>S</kbd> 앉기·하강</span>
+          <span><kbd>J</kbd> 공격</span>
+          <span><kbd>K</kbd> 특수·EX</span>
+          <span><kbd>L</kbd> 가드</span>
+        </div>
         <p id="connectionHint">상대 트레이너 연결을 기다리고 있어.</p>
       </div>
+
       <div class="mobile-controls" id="mobileControls">
         <div class="stick-area" id="stickArea" aria-label="이동 · 점프(↑) · 앉기(↓)"><div class="stick-base"><div class="stick-knob" id="stickKnob"></div></div><span>MOVE</span></div>
-        <div class="mobile-action-group"><button id="dashButton" class="action-btn dash-btn" type="button">GUARD</button><button id="specialButton" class="action-btn special-btn" type="button">SKILL</button><button id="attackButton" class="action-btn attack-btn" type="button">ATTACK</button></div>
+        <div class="mobile-action-group">
+          <button id="mobileDashBtn" class="action-btn evade-btn" type="button">DASH</button>
+          <button id="dashButton" class="action-btn dash-btn" type="button">GUARD</button>
+          <button id="specialButton" class="action-btn special-btn" type="button">SKILL</button>
+          <button id="attackButton" class="action-btn attack-btn" type="button">ATTACK</button>
+        </div>
       </div>
+
       <div class="result-panel hidden" id="resultPanel"><p class="eyebrow">MATCH RESULT</p><h2 id="resultTitle">YOU WIN</h2><p id="resultText">멋진 대결이었어.</p><button id="rematchButton" class="btn btn-primary" type="button">다시 대결하기 ↻</button></div>
     </section>
 
-    <footer class="footer"><span>POKÉ//DUEL <b>FAN BUILD 0.3.0</b></span><span>격투 시스템 업그레이드 · 7종 스프라이트 적용</span></footer>
+    <footer class="footer"><span>POKÉ//DUEL <b>ARCADE BUILD 0.4.0</b></span><span>랜덤 스테이지 기믹 &amp; 아케이드 격투 시스템</span></footer>
   </main>
   <script type="module" src="app.js"></script>
 </body>
