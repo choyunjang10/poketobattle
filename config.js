@@ -4,6 +4,6 @@
   service_role / secret 키는 브라우저에 절대 넣지 마세요.
 */
 window.GAME_CONFIG = {
-  SUPABASE_URL: "",
-  SUPABASE_KEY: ""
+  SUPABASE_URL: "https://mhvyamrhpezllhrbrzun.supabase.co/rest/v1/",
+  SUPABASE_KEY: "sb_publishable_Tr9X7NpHl0frbLW_DwQvAA_Md8cjeff"
 };
