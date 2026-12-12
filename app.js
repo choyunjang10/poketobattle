@@ -45,10 +45,59 @@ function drawCreature(c, x, y, o) {
   c.restore();
 }
 const PORTRAITS = {};
+// ===== 스프라이트 시트 시스템 =====
+// sprites/<캐릭터키>.png 가 있으면 그 시트를 쓰고, 없으면 위의 기본 몬스터를 그립니다.
+// 시트 규격은 sprites/README.md 참고 (가로 = 프레임, 세로 = 동작, 오른쪽을 보는 그림).
+const SPRITE = {
+  w: 192, h: 192,      // 프레임 한 칸 크기(px)
+  draw: 170,           // 게임 화면에 그려지는 높이(px) — 캐릭터 크기 조절
+  foot: 6,             // 프레임 바닥에서 발바닥까지의 여백(px)
+  pixel: false,        // 픽셀아트면 true (확대 시 뭉개지지 않음)
+  anims: {
+    idle: { row: 0, n: 4, fps: 6 },  walk: { row: 1, n: 6, fps: 10 },
+    jump: { row: 2, n: 2 },          crouch: { row: 3, n: 1 },
+    guard: { row: 4, n: 1 },         mid: { row: 5, n: 3 },
+    low: { row: 6, n: 3 },           special: { row: 7, n: 3 },
+    hit: { row: 8, n: 2 }
+  }
+};
+const ACT_MS = { mid: 300, low: 300, special: 380, hit: 240 };
+const SHEETS = {};
+function loadSheets() {
+  for (const key of Object.keys(POKEMON)) {
+    const img = new Image();
+    img.onload = () => {
+      SHEETS[key] = img; delete PORTRAITS[key];
+      document.querySelectorAll(`[data-pokemon="${key}"] img`).forEach((el) => { el.src = artUrl(key); });
+    };
+    img.src = `sprites/${key}.png`;
+  }
+}
+function drawFighter(c, x, y, o) {
+  const img = SHEETS[o.key];
+  if (!img) return drawCreature(c, x, y, o);
+  let name = 'idle';
+  if (o.act && SPRITE.anims[o.act]) name = o.act;
+  else if (o.air) name = 'jump'; else if (o.crouch) name = 'crouch'; else if (o.guard) name = 'guard'; else if (o.moving) name = 'walk';
+  const a = SPRITE.anims[name];
+  let f;
+  if (name === 'jump') f = (o.vy || 0) < 0 ? 0 : Math.min(1, a.n - 1);
+  else if (ACT_MS[name]) f = Math.min(a.n - 1, Math.floor((o.prog || 0) * a.n));
+  else f = Math.floor((o.t || 0) / 1000 * (a.fps || 6)) % a.n;
+  const k = SPRITE.draw / SPRITE.h, dw = SPRITE.w * k;
+  c.save(); c.translate(x, y);
+  c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(0, 2, 34, 8, 0, 0, 7); c.fill();
+  c.scale(o.face || 1, 1); c.imageSmoothingEnabled = !SPRITE.pixel;
+  c.drawImage(img, f * SPRITE.w, a.row * SPRITE.h, SPRITE.w, SPRITE.h, -dw / 2, -SPRITE.draw + SPRITE.foot * k, dw, SPRITE.draw);
+  c.restore();
+}
+
+
 function artUrl(key) {
   if (PORTRAITS[key]) return PORTRAITS[key];
   const cv = document.createElement('canvas'); cv.width = 150; cv.height = 150;
-  drawCreature(cv.getContext('2d'), 75, 138, { key, face: 1, t: 0 });
+  if (SHEETS[key]) { const g = cv.getContext('2d'); g.imageSmoothingEnabled = !SPRITE.pixel; g.drawImage(SHEETS[key], 0, 0, SPRITE.w, SPRITE.h, 0, 0, 150, 150); }
+  else drawCreature(cv.getContext('2d'), 75, 138, { key, face: 1, t: 0 });
   return (PORTRAITS[key] = cv.toDataURL());
 }
 
@@ -371,7 +420,7 @@ function receiveHit(p) {
   let dmg = Math.max(1, Number(p.damage) || 1);
   if (s.guard && (p.fromX - s.x) * s.face >= 0) {
     dmg = Math.max(1, Math.round(dmg * .15)); showToast(`GUARD!  -${dmg}`);
-    s.x = clamp(s.x - s.face * 10, 40, W - 40); addBurst(s.x + s.face * 36, s.y - 60, '#7deaff', 8);
+    s.x = clamp(s.x - s.face * 10, 40, W - 40); addBurst(s.x + s.face * 36, s.y - 60, '#e8576b', 8);
   } else {
     s.act = 'hit'; s.actUntil = now + 240; s.pend = null;
     s.x = clamp(s.x - s.face * 28, 40, W - 40); addBurst(s.x, s.y - 60, '#ff739f', 14);
@@ -480,6 +529,7 @@ function stepFighters(dt) {
     s.x = clamp(s.x + (i.right - i.left) * p.speed * k, 40, W - 40);
     if (s.onGround && i.up) { s.vy = -14; s.onGround = false; }
   }
+  s.moving = !busy && !s.guard && !s.crouch && i.right !== i.left;
   if (!s.onGround) { s.vy += .75 * k; s.y += s.vy * k; if (s.y >= GY) { s.y = GY; s.vy = 0; s.onGround = true; } }
   if (!busy) s.face = r.x >= s.x ? 1 : -1;
   if (s.pend && now >= s.pend.at) { meleeHit(s.pend.kind); s.pend = null; }
@@ -508,8 +558,8 @@ function updateGame(dt, now) {
       if (eyebrow) eyebrow.textContent = 'BATTLE STARTS IN';
       $('overlayTitle').textContent = count > 0 ? String(count) : 'START!';
       $('overlayText').textContent = '상대보다 먼저 공격 기회를 잡아봐.';
-      $('overlayTitle').style.fontFamily = "'Orbitron', sans-serif";
-      $('overlayTitle').style.color = '#7deaff';
+      $('overlayTitle').style.fontFamily = 'var(--display)';
+      $('overlayTitle').style.color = '#e8576b';
       $('overlayTitle').style.fontSize = 'clamp(34px, 7vw, 54px)';
     }
   }
@@ -563,23 +613,59 @@ function updateParticles(dt) {
   for (const p of state.particles) { p.x += p.vx * dt / 16.67; p.y += p.vy * dt / 16.67; p.life -= dt; p.vx *= .98; p.vy *= .98; }
 }
 
-function drawArena(now) {
-  const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, '#0e1a3a'); g.addColorStop(.7, '#27306b'); g.addColorStop(1, '#3a2a6b');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = 'rgba(255,255,255,.06)';
-  for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.arc(80 + i * 170, GY - 130 - (i % 3) * 40, 50 + (i % 2) * 20, 0, 7); ctx.fill(); }
-  ctx.fillStyle = '#161b3a'; ctx.fillRect(0, GY, W, H - GY);
-  ctx.fillStyle = '#5ce5ff'; ctx.fillRect(0, GY, W, 3);
-  const s = state.self, r = state.remote, t = Date.now();
-  if (r) drawCreature(ctx, r.x, r.y, { key: r.pokemonId, face: r.face, crouch: r.crouch, guard: r.guard, act: r.act, t: now });
-  if (s) drawCreature(ctx, s.x, s.y, { key: s.pokemonId, face: s.face, crouch: s.crouch, guard: s.guard, act: t < s.actUntil ? s.act : '', t: now });
-  for (const b of [...state.bullets, ...state.remoteBullets]) {
-    ctx.fillStyle = b.color; ctx.shadowColor = b.color; ctx.shadowBlur = 18;
-    ctx.beginPath(); ctx.arc(b.x, b.y, b.radius, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+const PIXEL_SCALE = 3; // 1로 바꾸면 도트 변환이 꺼집니다 (고해상도 스프라이트를 쓸 때)
+const lowCv = document.createElement('canvas');
+lowCv.width = W / PIXEL_SCALE; lowCv.height = H / PIXEL_SCALE;
+const lowCtx = lowCv.getContext('2d');
+function drawStage(c, now) {
+  const sky = c.createLinearGradient(0, 0, 0, GY);
+  sky.addColorStop(0, '#6ec3ff'); sky.addColorStop(1, '#e3f6ff');
+  c.fillStyle = sky; c.fillRect(0, 0, W, H);
+  c.fillStyle = '#fff3a8'; c.fillRect(800, 50, 72, 72); c.fillStyle = '#ffe36b'; c.fillRect(812, 62, 48, 48);
+  c.fillStyle = '#ffffff';
+  for (let i = 0; i < 4; i++) {
+    const x = ((now / 70 + i * 250) % (W + 260)) - 130, y = 50 + (i % 2) * 56 + i * 12;
+    c.fillRect(x, y, 132, 24); c.fillRect(x + 24, y - 20, 72, 24); c.fillRect(x + 56, y + 24, 60, 12);
   }
-  for (const p of state.particles) { ctx.globalAlpha = Math.max(0, p.life / p.maxLife); ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, p.size, p.size); }
-  ctx.globalAlpha = 1;
+  c.fillStyle = '#9bdc7a';
+  for (let x = 0; x < W; x += 24) c.fillRect(x, GY - 150 - Math.round(Math.sin(x / 120) * 5) * 8, 24, 200);
+  c.fillStyle = '#6cc56a';
+  for (let x = 0; x < W; x += 24) c.fillRect(x, GY - 80 - Math.round(Math.sin(x / 70 + 2) * 3) * 8, 24, 120);
+  for (const tx of [70, 260, 690, 880]) {
+    c.fillStyle = '#8a5a2b'; c.fillRect(tx, GY - 72, 16, 72);
+    c.fillStyle = '#2f8f4a'; c.fillRect(tx - 32, GY - 128, 80, 48); c.fillRect(tx - 16, GY - 160, 48, 40);
+    c.fillStyle = '#49b062'; c.fillRect(tx - 24, GY - 120, 24, 16);
+  }
+  c.fillStyle = '#7bd34f'; c.fillRect(0, GY, W, 24);
+  c.fillStyle = '#5fb83e'; for (let x = 0; x < W; x += 24) c.fillRect(x + (x / 24 % 2) * 8, GY + 12, 8, 8);
+  c.fillStyle = '#b97b44'; c.fillRect(0, GY + 24, W, H - GY - 24);
+  c.fillStyle = '#a06635';
+  for (let y = GY + 36; y < H; y += 24) for (let x = (y / 24 % 2) * 24; x < W; x += 48) c.fillRect(x, y, 24, 12);
+  for (const fx of [150, 420, 560, 790]) { c.fillStyle = '#ff7a8a'; c.fillRect(fx, GY - 8, 8, 8); c.fillStyle = '#fff3a8'; c.fillRect(fx + 2, GY - 6, 4, 4); }
+}
+function drawArena(now) {
+  const P = PIXEL_SCALE, c = P > 1 ? lowCtx : ctx;
+  c.setTransform(1 / P, 0, 0, 1 / P, 0, 0); c.imageSmoothingEnabled = false;
+  drawStage(c, now);
+  const s = state.self, r = state.remote, t = Date.now();
+  if (r) {
+    if (r.act !== r._act) { r._act = r.act; r.actAt = now; }
+    drawFighter(c, r.x, r.y, { key: r.pokemonId, face: r.face, crouch: r.crouch, guard: r.guard, act: r.act, t: now,
+      air: r.y < GY - 6, vy: r.y - (r._py ?? r.y), moving: Math.abs(r.tx - r.x) > 1.5, prog: Math.min(.999, (now - (r.actAt || 0)) / (ACT_MS[r.act] || 300)) });
+    r._py = r.y;
+  }
+  if (s) {
+    const on = t < s.actUntil;
+    drawFighter(c, s.x, s.y, { key: s.pokemonId, face: s.face, crouch: s.crouch, guard: s.guard, act: on ? s.act : '', t: now,
+      air: !s.onGround, vy: s.vy, moving: s.moving, prog: on ? Math.min(.999, 1 - (s.actUntil - t) / (ACT_MS[s.act] || 300)) : 0 });
+  }
+  for (const b of [...state.bullets, ...state.remoteBullets]) {
+    c.fillStyle = '#ffffff'; c.beginPath(); c.arc(b.x, b.y, b.radius + 4, 0, 7); c.fill();
+    c.fillStyle = b.color; c.beginPath(); c.arc(b.x, b.y, b.radius, 0, 7); c.fill();
+  }
+  for (const p of state.particles) { c.globalAlpha = Math.max(0, p.life / p.maxLife); c.fillStyle = p.color; c.fillRect(p.x, p.y, p.size + 2, p.size + 2); }
+  c.globalAlpha = 1;
+  if (P > 1) { ctx.imageSmoothingEnabled = false; ctx.drawImage(lowCv, 0, 0, W, H); }
 }
 function roundRect(c, x, y, w, h, r) {
   c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
@@ -590,7 +676,7 @@ function finishMatch(result, text) {
   state.resultShown = true;
   state.phase = 'finished';
   $('resultTitle').textContent = result === 'win' ? 'YOU WIN' : result === 'lose' ? 'YOU LOSE' : 'DRAW';
-  $('resultTitle').style.color = result === 'win' ? '#d6ff75' : result === 'lose' ? '#ff82b3' : '#8bdcff';
+  $('resultTitle').style.color = result === 'win' ? '#2f9e57' : result === 'lose' ? '#e8576b' : '#3b86d6';
   $('resultText').textContent = text;
   $('resultPanel').classList.remove('hidden');
   $('arenaOverlay').classList.add('hidden');
@@ -633,3 +719,5 @@ $('pokemonGrid').innerHTML = Object.entries(POKEMON).map(([key, p], i) =>
   `<button class="pokemon-card${i === 0 ? ' selected' : ''}" type="button" data-pokemon="${key}" aria-pressed="${i === 0}"><img src="${artUrl(key)}" alt="${p.name}"><span class="pokemon-name">${p.name}</span><span class="pokemon-type ${p.type.toLowerCase()}">${p.type}</span></button>`).join('');
 $('selectedPokemonTag').textContent = `${currentPokemon().en} SELECTED`;
 $('heroImg').src = artUrl('volta');
+
+loadSheets();

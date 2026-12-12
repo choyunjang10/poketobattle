@@ -1,0 +1,56 @@
+/* 도트풍 · 밝은 자연 테마 (style.css 위에 덮어씁니다) */
+:root{--bg:#bfe8ff;--panel:#fff8e1;--panel2:#ffefc2;--line:#5a3b22;--muted:#7a6a55;--text:#3b2a1a;--cyan:#2f9e57;--blue:#3b86d6;--pink:#e8576b;--lime:#f2b632;--font:'Galmuri11','Pretendard',sans-serif;--display:'Galmuri9','Galmuri11',monospace}
+html{background:#bfe8ff}
+body{background:linear-gradient(#8fd2ff 0,#e8f8ff 55%,#c9ec9a 100%) fixed;font-family:var(--font);image-rendering:pixelated}
+.page-noise{display:none}
+img,canvas{image-rendering:pixelated}
+.topbar{border-bottom:4px solid var(--line)}
+.brand-mark{border:3px solid var(--line);border-radius:0;background:#fff8e1;color:var(--text);box-shadow:3px 3px 0 var(--line)}
+.top-status,.footer,.footer b{color:#6b5a45}
+.eyebrow{color:#2f9e57;letter-spacing:1px}
+.hero h1{letter-spacing:-1px;font-weight:700}.hero h1 span{color:#2f9e57;text-shadow:3px 3px 0 #fff8e1}
+.hero-desc,.select-help,.hint,.guide-step p,.message,.room-meta,.game-bottomline,.fighter-info small,.match-clock small,.stick-area,.overlay-card p:not(.eyebrow),.result-panel p:not(.eyebrow){color:#6b5a45}
+.hero-glow{background:radial-gradient(circle,rgba(255,243,168,.9),rgba(255,243,168,0) 68%)}
+.panel,.scoreboard,.result-panel{background:#fff8e1;border:4px solid var(--line);border-radius:0;box-shadow:6px 6px 0 rgba(90,59,34,.35)}
+.panel h2,.field-label,.room-meta b,.match-clock strong,.fighter-info b{color:var(--text)}
+.step-tag,.selected-tag{color:#5a3b22;background:#ffe9a8;border:2px solid var(--line);border-radius:0}
+.field{background:#fff;color:var(--text);border:3px solid var(--line);border-radius:0}
+.field::placeholder{color:#a8977f}
+.btn{border-radius:0;font-family:var(--font);font-weight:700}
+.btn-primary{background:#5cc45e;color:#173a1a;border:3px solid #2e6b34;box-shadow:0 4px 0 #2e6b34}
+.btn-secondary{background:#ffe08a;color:#5a3b22;border:3px solid #b8862b;box-shadow:0 4px 0 #b8862b}
+.btn:hover{filter:brightness(1.06)}.btn:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.3)}
+.message.error{color:#d03b57}.message.good{color:#2a8a4f}
+.guide-step>span{color:#2f9e57;background:#e1f6cf;border:2px solid #7bd34f;border-radius:0}
+.mini-note{color:#5a3b22;background:#fff0b8;border:2px dashed #b8862b;border-radius:0}
+.pokemon-card{background:#fff;border:3px solid #d7bf93;border-radius:0;color:var(--text)}
+.pokemon-card:hover{background:#f2fbe4;border-color:#7bd34f}
+.pokemon-card.selected{background:#d8f5c2;border-color:#2e8f4a;box-shadow:3px 3px 0 #2e8f4a}
+.pokemon-card.selected:after{color:#1f6b36}
+.electric{color:#b88a00}.fire{color:#d8542a}.water{color:#2f7fd1}.grass{color:#2f8f4a}.normal{color:#7a6f5f}.ghost{color:#7d55c9}
+.type-legend{border-top:3px dashed #d7bf93}
+.live-pill{color:#1f6b36;background:#d8f5c2;border:2px solid #2e8f4a;border-radius:0}
+.copy-btn,.leave-btn{color:#5a3b22;border:2px solid var(--line);border-radius:0;background:#ffe9a8}
+.copy-btn:hover,.leave-btn:hover{color:#3b2a1a;background:#ffd35a}
+.fighter-avatar{border-radius:0}
+.avatar-blue,.fighter-left .fighter-avatar{background:#d6ecff;border:3px solid #3b86d6;color:#3b86d6}
+.avatar-pink,.fighter-right .fighter-avatar{background:#ffdbe0;border:3px solid #e8576b;color:#e8576b}
+.health-track{background:#d9c9a8;border:3px solid var(--line);border-radius:0;height:16px}
+.health-fill{border-radius:0}
+.blue-fill{background:repeating-linear-gradient(90deg,#3b86d6 0 6px,#2f6fb8 6px 8px)}
+.pink-fill{background:repeating-linear-gradient(90deg,#ff6f86 0 6px,#e0485f 6px 8px)}
+.match-clock span{color:#c9a46a}
+.arena-frame{background:#8fd2ff;border:4px solid var(--line);border-radius:0;box-shadow:6px 6px 0 rgba(90,59,34,.35)}
+.arena-overlay{background:rgba(255,248,225,.82);backdrop-filter:none}
+#overlayTitle{color:#e8576b!important;font-family:var(--display)!important;text-shadow:2px 2px 0 #fff}
+.overlay-card .eyebrow{color:#2f9e57}
+.waiting-pulse i{background:#2f9e57;border-radius:0}
+.game-toast{background:#3b2a1a;color:#fff8e1;border:3px solid #fff8e1;border-radius:0;font-family:var(--font)}
+kbd{background:#fff;color:#3b2a1a;border:2px solid var(--line);border-radius:0;box-shadow:0 2px 0 var(--line)}
+.stick-base{background:rgba(255,248,225,.7);border:4px solid var(--line);border-radius:0}
+.stick-knob{background:#ffd35a;border:4px solid var(--line);border-radius:0}
+.action-btn{border:4px solid #3b2a1a;border-radius:0;color:#fff;box-shadow:0 4px 0 #3b2a1a;text-shadow:2px 2px 0 rgba(0,0,0,.35);font-family:var(--font)}
+.dash-btn{background:#6fa8ff}.special-btn{background:#c58bff}.attack-btn{background:#ff7a6b}
+.action-btn:active{transform:translateY(3px);box-shadow:0 1px 0 #3b2a1a}
+.result-panel h2{color:#e8576b}
+.footer{border-top:3px dashed #d7bf93}
