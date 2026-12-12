@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101321">
+  <meta name="description" content="포켓몬을 선택하고 친구와 실시간으로 대결하는 팬메이드 2인 온라인 아레나 게임">
+  <title>POKÉ//DUEL - Pokémon Online Arena</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800&family=Pretendard:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="config.js"></script>
+</head>
+<body>
+  <div class="page-noise"></div>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="#top" aria-label="POKÉ DUEL 홈">
+        <span class="brand-mark">P<span>!</span></span>
+        <span class="brand-name">POKÉ<span>//</span>DUEL</span>
+      </a>
+      <div class="top-status"><span class="status-dot"></span><span id="connectionLabel">OFFLINE LOBBY</span></div>
+    </header>
+
+    <section class="hero" id="top">
+      <div class="hero-copy">
+        <p class="eyebrow">POKÉMON · REAL-TIME 1 VS 1</p>
+        <h1>파트너를 선택하고,<br><span>친구와 승부하라.</span></h1>
+        <p class="hero-desc">좋아하는 포켓몬을 골라 90초 대결을 시작해.<br>방 코드 하나면 PC와 모바일 어디서든 연결할 수 있어.</p>
+      </div>
+      <div class="hero-pokemon" aria-hidden="true">
+        <div class="hero-glow"></div>
+        <img src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/25.png" alt="" onerror="this.style.display='none'">
+        <span class="hero-vs">VS</span>
+      </div>
+    </section>
+
+    <section class="lobby-grid" id="lobbyPanel">
+      <article class="panel join-panel">
+        <div class="panel-head"><div><p class="eyebrow">PLAYER SETUP</p><h2>대전 준비</h2></div><span class="step-tag">01 / LOBBY</span></div>
+        <label class="field-label" for="nickname">트레이너 이름</label>
+        <input id="nickname" class="field" type="text" maxlength="12" placeholder="트레이너 이름" autocomplete="nickname" value="PLAYER">
+
+        <div class="pokemon-select-head">
+          <div><label class="field-label">파트너 포켓몬</label><p class="select-help">마음에 드는 포켓몬을 선택해.</p></div>
+          <span class="selected-tag" id="selectedPokemonTag">PIKACHU SELECTED</span>
+        </div>
+        <div class="pokemon-grid" id="pokemonGrid" aria-label="포켓몬 선택">
+          <button class="pokemon-card selected" type="button" data-pokemon="pikachu" aria-pressed="true"><img src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/25.png" alt="피카츄"><span class="pokemon-name">피카츄</span><span class="pokemon-type electric">ELECTRIC</span></button>
+          <button class="pokemon-card" type="button" data-pokemon="charmander" aria-pressed="false"><img src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/4.png" alt="파이리"><span class="pokemon-name">파이리</span><span class="pokemon-type fire">FIRE</span></button>
+          <button class="pokemon-card" type="button" data-pokemon="squirtle" aria-pressed="false"><img src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/7.png" alt="꼬부기"><span class="pokemon-name">꼬부기</span><span class="pokemon-type water">WATER</span></button>
+          <button class="pokemon-card" type="button" data-pokemon="bulbasaur" aria-pressed="false"><img src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/1.png" alt="이상해씨"><span class="pokemon-name">이상해씨</span><span class="pokemon-type grass">GRASS</span></button>
+          <button class="pokemon-card" type="button" data-pokemon="eevee" aria-pressed="false"><img src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/133.png" alt="이브이"><span class="pokemon-name">이브이</span><span class="pokemon-type normal">NORMAL</span></button>
+          <button class="pokemon-card" type="button" data-pokemon="gengar" aria-pressed="false"><img src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/94.png" alt="팬텀"><span class="pokemon-name">팬텀</span><span class="pokemon-type ghost">GHOST</span></button>
+        </div>
+
+        <div class="field-row-label"><label class="field-label" for="roomCode">방 코드</label><span class="hint">4~8자리 영문·숫자</span></div>
+        <input id="roomCode" class="field room-field" type="text" maxlength="8" placeholder="예: PIKA25" autocomplete="off" spellcheck="false">
+        <div class="button-row">
+          <button id="createRoom" class="btn btn-primary" type="button">새 방 만들기 <span>↗</span></button>
+          <button id="joinRoom" class="btn btn-secondary" type="button">코드로 입장</button>
+        </div>
+        <p id="lobbyMessage" class="message" role="status">실시간 대전을 하려면 Supabase 연결 설정이 필요해. 설정 방법은 README를 확인해.</p>
+      </article>
+
+      <article class="panel how-panel">
+        <p class="eyebrow">HOW TO PLAY</p><h2>90초 포켓몬 대결</h2>
+        <div class="guide-step"><span>01</span><div><b>포켓몬 선택</b><p>6마리 중 나의 파트너를 골라.</p></div></div>
+        <div class="guide-step"><span>02</span><div><b>방 만들고 초대</b><p>방 코드를 친구에게 공유하면 돼.</p></div></div>
+        <div class="guide-step"><span>03</span><div><b>움직이고 공격</b><p>상대의 공격을 피하면서 HP를 먼저 깎아!</p></div></div>
+        <div class="mini-note"><span class="mini-note-icon">✦</span><span>포켓몬마다 이동 속도, 공격력, 투사체 특성이 달라. 한 방에는 두 명까지 입장할 수 있어.</span></div>
+        <div class="type-legend"><span class="electric">● 전기</span><span class="fire">● 불꽃</span><span class="water">● 물</span><span class="grass">● 풀</span><span class="normal">● 노말</span><span class="ghost">● 고스트</span></div>
+      </article>
+    </section>
+
+    <section class="game-section hidden" id="gamePanel">
+      <div class="game-topline">
+        <div class="room-meta"><span class="live-pill"><i></i> LIVE MATCH</span><span>ROOM <b id="activeRoom">------</b></span><button class="copy-btn" id="copyRoom" type="button" aria-label="방 코드 복사">COPY</button></div>
+        <button id="leaveRoom" class="leave-btn" type="button">나가기 ↗</button>
+      </div>
+      <div class="scoreboard">
+        <div class="fighter fighter-left"><div class="fighter-avatar avatar-blue"><img id="selfPokemonImage" alt="내 포켓몬"></div><div class="fighter-info"><b id="selfName">PLAYER</b><small id="selfPokemonName">PIKACHU · PLAYER 1</small><div class="health-track"><span id="selfHealth" class="health-fill blue-fill"></span></div></div></div>
+        <div class="match-clock"><small>TIME LEFT</small><strong id="timer">90</strong><span>VS</span></div>
+        <div class="fighter fighter-right"><div class="fighter-info align-right"><b id="opponentName">WAITING...</b><small id="opponentPokemonName">OPPONENT</small><div class="health-track"><span id="opponentHealth" class="health-fill pink-fill"></span></div></div><div class="fighter-avatar avatar-pink"><img id="opponentPokemonImage" alt="상대 포켓몬"></div></div>
+      </div>
+      <div class="arena-frame">
+        <canvas id="gameCanvas" width="960" height="540" aria-label="포켓몬 실시간 대전 경기장"></canvas>
+        <div class="arena-overlay" id="arenaOverlay"><div class="overlay-card"><p class="eyebrow">WAITING FOR TRAINER</p><h2 id="overlayTitle">상대 트레이너를 기다리는 중</h2><p id="overlayText">친구가 같은 방 코드로 입장하면 대전이 시작돼.</p><div class="waiting-pulse"><i></i><i></i><i></i></div></div></div>
+        <div class="game-toast" id="gameToast"></div>
+      </div>
+      <div class="game-bottomline">
+        <div class="control-hint desktop-hint"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동</span><span><kbd>J</kbd> 일반 공격</span><span><kbd>K</kbd> 특수 공격</span><span><kbd>SHIFT</kbd> 대시</span></div>
+        <p id="connectionHint">상대 트레이너 연결을 기다리고 있어.</p>
+      </div>
+      <div class="mobile-controls" id="mobileControls">
+        <div class="stick-area" id="stickArea" aria-label="이동 조이스틱"><div class="stick-base"><div class="stick-knob" id="stickKnob"></div></div><span>MOVE</span></div>
+        <div class="mobile-action-group"><button id="dashButton" class="action-btn dash-btn" type="button">DASH</button><button id="specialButton" class="action-btn special-btn" type="button">SKILL</button><button id="attackButton" class="action-btn attack-btn" type="button">ATTACK</button></div>
+      </div>
+      <div class="result-panel hidden" id="resultPanel"><p class="eyebrow">MATCH RESULT</p><h2 id="resultTitle">YOU WIN</h2><p id="resultText">멋진 대결이었어.</p><button id="rematchButton" class="btn btn-primary" type="button">다시 대결하기 ↻</button></div>
+    </section>
+
+    <footer class="footer"><span>POKÉ//DUEL <b>FAN BUILD 0.2.0</b></span><span>비공식 팬메이드 프로젝트 · Pokémon © Nintendo / Creatures / GAME FREAK.</span></footer>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
