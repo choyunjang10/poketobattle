@@ -54,3 +54,4 @@ kbd{background:#fff;color:#3b2a1a;border:2px solid var(--line);border-radius:0;b
 .action-btn:active{transform:translateY(3px);box-shadow:0 1px 0 #3b2a1a}
 .result-panel h2{color:#e8576b}
 .footer{border-top:3px dashed #d7bf93}
+.cpu-row{margin-top:16px;padding-top:14px;border-top:3px dashed #d7bf93}.cpu-row .field-label small{color:#8a7a62;font-weight:400}.cpu-buttons{display:flex;gap:8px}.cpu-btn{flex:1;padding:10px 0}

@@ -173,6 +173,7 @@ $('copyRoom').addEventListener('click', async () => {
 });
 $('leaveRoom').addEventListener('click', leaveRoom);
 $('rematchButton').addEventListener('click', () => {
+  if (state.cpu) { resetMatch(Date.now() + 3200); return; }
   if (!state.channel || !state.remote) return;
   const startAt = Date.now() + 3200;
   resetMatch(startAt);
@@ -369,6 +370,8 @@ function resetMatch(startAt) {
   state.remote.y = GY;
   state.remote.tx = state.remote.x;
   state.remote.ty = GY;
+  Object.assign(state.self, { vy: 0, onGround: true, act: '', actUntil: 0, pend: null, crouch: false, guard: false });
+  if (state.cpu) Object.assign(state.remote, { vy: 0, onGround: true, act: '', actUntil: 0, pend: null, crouch: false, guard: false, invUntil: 0, want: { move: 0 }, nextThink: 0 });
   state.bullets = [];
   state.remoteBullets = [];
   state.lastAttack = 0;
@@ -379,6 +382,7 @@ function resetMatch(startAt) {
 }
 
 async function broadcast(event, payload) {
+  if (state.cpu) { if (event === 'hit') cpuTakeHit(payload); return; }
   if (!state.channel) return;
   try { await state.channel.send({ type: 'broadcast', event, payload: { ...payload, senderId: state.userId } }); }
   catch (error) { console.warn('Realtime send failed', error); }
@@ -564,6 +568,7 @@ function updateGame(dt, now) {
     }
   }
   if (state.phase === 'playing' && state.self && state.remote) {
+    if (state.cpu) updateCpu(dt);
     stepFighters(dt);
     updateBullets(dt);
     updateRemoteBullets(dt);
@@ -651,7 +656,7 @@ function drawArena(now) {
   if (r) {
     if (r.act !== r._act) { r._act = r.act; r.actAt = now; }
     drawFighter(c, r.x, r.y, { key: r.pokemonId, face: r.face, crouch: r.crouch, guard: r.guard, act: r.act, t: now,
-      air: r.y < GY - 6, vy: r.y - (r._py ?? r.y), moving: Math.abs(r.tx - r.x) > 1.5, prog: Math.min(.999, (now - (r.actAt || 0)) / (ACT_MS[r.act] || 300)) });
+      air: r.y < GY - 6, vy: r.y - (r._py ?? r.y), moving: Math.abs(r.tx - r.x) > 1.5 || !!r.cpuMoving, prog: Math.min(.999, (now - (r.actAt || 0)) / (ACT_MS[r.act] || 300)) });
     r._py = r.y;
   }
   if (s) {
@@ -694,7 +699,7 @@ async function leaveRoom(silent = false) {
       await state.supabase.removeChannel(state.channel);
     }
   } catch (error) { console.warn('Leave room error', error); }
-  state.channel = null; state.remote = null; state.self = null; state.connected = false;
+  state.channel = null; state.remote = null; state.self = null; state.connected = false; state.cpu = false;
   state.bullets = []; state.remoteBullets = []; state.particles = []; state.role = null;
   state.sentStart = false; state.resultShown = false; state.roomClosing = false;
   state.roomCode = '';
@@ -712,6 +717,128 @@ async function leaveRoom(silent = false) {
 // Keep the app usable before a realtime project has been configured.
 if (!(window.GAME_CONFIG?.SUPABASE_URL && window.GAME_CONFIG?.SUPABASE_KEY)) {
   setConnection('SETUP REQUIRED', false);
+}
+
+
+// ===== CPU 대전 모드 (서버 없이 혼자 플레이) =====
+const CPU_LEVELS = {
+  easy:   { label: 'EASY',   react: 520, atk: .35, guard: .25, dodge: .2, spd: .75, dmg: .8, proj: .8, sp: .15 },
+  normal: { label: 'NORMAL', react: 320, atk: .55, guard: .45, dodge: .45, spd: .9, dmg: .95, proj: .95, sp: .3 },
+  hard:   { label: 'HARD',   react: 170, atk: .8, guard: .7, dodge: .75, spd: 1, dmg: 1.1, proj: 1.1, sp: .45 }
+};
+function createCpu() {
+  const keys = Object.keys(POKEMON).filter((k) => k !== state.selectedPokemon);
+  const key = keys[Math.floor(Math.random() * keys.length)];
+  const p = POKEMON[key];
+  return {
+    id: 'cpu', nickname: 'CPU', pokemonId: key, x: 740, y: GY, tx: 740, ty: GY, vy: 0, onGround: true,
+    face: -1, dirX: -1, crouch: false, guard: false, act: '', actUntil: 0, pend: null,
+    hp: p.hp, maxHp: p.hp, nextThink: 0, want: { move: 0 }, lastAtk: 0, lastSpecial: 0, invUntil: 0, cpuMoving: false
+  };
+}
+function startCpuMatch(level) {
+  if (state.phase !== 'lobby') return;
+  const L = CPU_LEVELS[level] || CPU_LEVELS.normal;
+  state.cpu = true; state.level = level; state.roomCode = 'CPU'; state.role = 'P1'; state.sentStart = true;
+  state.nickname = ($('nickname').value.trim() || 'PLAYER').slice(0, 12);
+  state.self = createSelf();
+  state.remote = createCpu();
+  state.bullets = []; state.remoteBullets = []; state.particles = [];
+  $('selfName').textContent = state.nickname;
+  $('selfPokemonName').textContent = `${currentPokemon().en} · PLAYER 1`;
+  $('selfPokemonImage').src = artUrl(state.selectedPokemon);
+  $('opponentName').textContent = `CPU · ${L.label}`;
+  $('opponentPokemonName').textContent = `${remotePokemon().en} · CPU`;
+  $('opponentPokemonImage').src = artUrl(state.remote.pokemonId);
+  $('connectionHint').textContent = `CPU(${L.label})와 연습 대전 중이야.`;
+  setConnection('CPU MODE', true);
+  enterGameScreen();
+  updateScoreboard();
+  beginCountdown(Date.now() + 3200);
+}
+document.querySelectorAll('.cpu-btn').forEach((b) => b.addEventListener('click', () => startCpuMatch(b.dataset.level)));
+
+function cpuTakeHit(p) {
+  const c = state.remote, now = Date.now();
+  if (!c || now < c.invUntil || state.resultShown) return;
+  let dmg = Math.max(1, Number(p.damage) || 1);
+  if (c.guard && (p.fromX - c.x) * c.face >= 0) {
+    dmg = Math.max(1, Math.round(dmg * .15));
+    c.x = clamp(c.x - c.face * 10, 40, W - 40); addBurst(c.x + c.face * 36, c.y - 60, '#e8576b', 8);
+  } else {
+    c.act = 'hit'; c.actUntil = now + 240; c.pend = null;
+    c.x = clamp(c.x - c.face * 28, 40, W - 40); addBurst(c.x, c.y - 60, '#ff739f', 14);
+  }
+  c.hp = Math.max(0, c.hp - dmg); c.invUntil = now + 180; updateScoreboard();
+}
+function cpuMelee(kind) {
+  const c = state.remote, s = state.self, p = POKEMON[c.pokemonId], L = CPU_LEVELS[state.level];
+  const dx = (s.x - c.x) * c.face;
+  if (dx < -10 || dx > 108 || Math.abs(s.y - c.y) > 70) return;
+  if (kind === 'low' && s.y < GY - 6) return;
+  if (kind === 'mid' && s.crouch) return;
+  const dmg = Math.max(1, Math.round(p.damage * L.dmg * (kind === 'low' ? .9 : 1)));
+  receiveHit({ senderId: 'cpu', targetId: state.userId, damage: dmg, moveName: kind === 'low' ? 'LOW KICK' : 'PUNCH', fromX: c.x });
+}
+function cpuThink(c, s, L, p, now) {
+  c.nextThink = now + L.react * (.7 + Math.random() * .6);
+  const w = { move: 0, crouch: false, guard: false, jump: false, attack: null };
+  const dist = Math.abs(s.x - c.x), r = Math.random();
+  const inc = state.bullets.find((b) => Math.sign(b.vx) === Math.sign(c.x - b.x) && Math.abs(c.x - b.x) < 300);
+  if (inc && r < L.dodge) {
+    if (r < L.guard * .5) w.guard = true; else if (inc.y < GY - 50) w.crouch = true; else w.jump = true;
+  } else if (dist < 150 && (s.act === 'mid' || s.act === 'low' || s.pend) && r < L.guard) {
+    w.guard = true;
+  } else if (dist > 130) {
+    w.move = 1;
+    if (dist > 250 && now - c.lastSpecial > 3500 / Math.max(.6, L.proj) && Math.random() < L.sp) w.attack = 'special';
+    else if (Math.random() < .08 * L.atk) w.jump = true;
+  } else if (dist < 100 && Math.random() < L.atk) {
+    w.attack = s.crouch ? 'low' : 'mid';
+    if (!s.onGround) w.attack = 'mid';
+  } else if (dist < 80) {
+    w.move = Math.random() < .5 ? -1 : 0;
+  } else w.move = 1;
+  c.want = w;
+}
+function updateCpu(dt) {
+  const c = state.remote, s = state.self, L = CPU_LEVELS[state.level] || CPU_LEVELS.normal, p = POKEMON[c.pokemonId];
+  const now = Date.now(), k = dt / 16.67;
+  c.face = s.x >= c.x ? 1 : -1; c.dirX = c.face;
+  if (now >= c.actUntil) c.act = '';
+  const busy = now < c.actUntil;
+  if (now >= c.nextThink) cpuThink(c, s, L, p, now);
+  const w = c.want;
+  c.guard = !!w.guard && c.onGround && !busy;
+  c.crouch = c.onGround && !!w.crouch && !busy;
+  c.cpuMoving = false;
+  if (!busy && !c.guard && !c.crouch) {
+    if (w.move) { c.x = clamp(c.x + w.move * c.face * p.speed * L.spd * k, 40, W - 40); c.cpuMoving = true; }
+    if (w.jump && c.onGround) { c.vy = -14; c.onGround = false; w.jump = false; }
+    if (w.attack) {
+      if (w.attack === 'special') {
+        if (now - c.lastSpecial > 3000) {
+          c.lastSpecial = now; c.act = 'special'; c.actUntil = now + 380;
+          state.remoteBullets.push({ x: c.x + c.face * 46, y: c.y - 70, vx: c.face * p.proj * L.proj, vy: 0, radius: 16,
+            damage: Math.max(1, Math.round(p.damage * 1.8 * L.dmg)), color: p.color, life: 1400, special: true, moveName: p.special });
+        }
+      } else if (now - c.lastAtk > p.cd * 1.5) {
+        c.lastAtk = now; c.act = w.attack; c.actUntil = now + 300; c.pend = { at: now + 110, kind: w.attack };
+      }
+      w.attack = null;
+    }
+  }
+  if (!c.onGround) { c.vy += .75 * k; c.y += c.vy * k; if (c.y >= GY) { c.y = GY; c.vy = 0; c.onGround = true; } }
+  if (c.pend && now >= c.pend.at) { cpuMelee(c.pend.kind); c.pend = null; }
+  for (const b of state.remoteBullets) {
+    if (b.hit || b.life <= 0) continue;
+    if (Math.abs(b.x - s.x) < b.radius + 24 && b.y > s.y - (s.crouch ? 62 : 100) - b.radius && b.y < s.y + b.radius) {
+      b.hit = true; b.life = 0;
+      receiveHit({ senderId: 'cpu', targetId: state.userId, damage: b.damage, moveName: b.moveName, fromX: b.x - Math.sign(b.vx) * 12 });
+      addBurst(b.x, b.y, b.color, 10);
+    }
+  }
+  c.tx = c.x; c.ty = c.y;
 }
 
 // 로비: 선택 카드와 히어로 이미지를 오리지널 몬스터로 구성
